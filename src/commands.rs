@@ -1,7 +1,7 @@
 use std::{
     fs,
     io::{self, IsTerminal},
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::Duration,
 };
 
@@ -174,6 +174,8 @@ async fn run_api_command(client: &ApiClient, global: &GlobalArgs, command: Comma
         Command::Dimensions { command } => run_dimensions(client, global, command).await,
         Command::Metrics { command } => run_metrics(client, global, command).await,
         Command::SearchConsole { command } => run_search_console(client, global, command).await,
+        Command::BingWebmaster { command } => run_bing_webmaster(client, global, command).await,
+        Command::FactCheck { command } => run_fact_check(client, global, command).await,
         Command::WebAnalytics { command } => run_web_analytics(client, global, command).await,
         Command::Citations { command } => run_citations(client, global, command).await,
         Command::Answers { command } => run_answers(client, global, command).await,
@@ -184,6 +186,7 @@ async fn run_api_command(client: &ApiClient, global: &GlobalArgs, command: Comma
             run_intelligence_tasks(client, global, command).await
         }
         Command::Prompts { command } => run_prompts(client, global, command).await,
+        Command::Locations { command } => run_locations(client, global, command).await,
         Command::Competitors { command } => run_competitors(client, global, command).await,
         Command::Projects { command } => run_projects(client, global, command).await,
         Command::Collections { command } => run_collections(client, global, command).await,
@@ -231,6 +234,7 @@ fn add_filters(query: &mut Query, filters: &FilterArgs, include_range: bool) {
     query.push_opt("model", filters.model.as_deref());
     query.push_opt("collection_id", filters.collection_id.as_deref());
     query.push_opt("country_code", filters.country_code.as_deref());
+    query.push_opt("location_id", filters.location_id.as_deref());
     query.push_opt("language_code", filters.language_code.as_deref());
     query.push_opt("prompt", filters.prompt);
     query.push_opt("prompt_type", filters.prompt_type.as_deref());
@@ -242,6 +246,7 @@ fn add_url_list_filters(query: &mut Query, filters: &UrlListFilterArgs) {
     query.push_opt("model", filters.model.as_deref());
     query.push_opt("collection_id", filters.collection_id.as_deref());
     query.push_opt("country_code", filters.country_code.as_deref());
+    query.push_opt("location_id", filters.location_id.as_deref());
     query.push_opt("language_code", filters.language_code.as_deref());
     query.push_opt("prompt", filters.prompt);
     query.push_opt("brand_kind", filters.brand_kind.as_deref());
@@ -252,6 +257,7 @@ fn add_owned_media_filters(query: &mut Query, filters: &OwnedMediaFilterArgs) {
     query.push_opt("model", filters.model.as_deref());
     query.push_opt("collection_id", filters.collection_id.as_deref());
     query.push_opt("country_code", filters.country_code.as_deref());
+    query.push_opt("location_id", filters.location_id.as_deref());
     query.push_opt("language_code", filters.language_code.as_deref());
     query.push_opt("brand_kind", filters.brand_kind.as_deref());
     add_dates(query, &filters.dates, true);
@@ -291,6 +297,28 @@ async fn list_get(
     }
     add_pagination(&mut query, global);
     print_response(client.get(path, &query).await?, global.output, true)
+}
+
+/// Sends a local file as the `file` part of a multipart body with the
+/// project, the shape of the REST twins of the MCP file tools.
+async fn post_project_file(
+    client: &ApiClient,
+    global: &GlobalArgs,
+    path: &str,
+    file: &str,
+) -> Result<()> {
+    let bytes = fs::read(file)
+        .map_err(|error| CliError::Usage(format!("--file: cannot read {file}: {error}")))?;
+    let name = Path::new(file)
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "upload".to_owned());
+    let fields = [("project_id", client.project_id()?.to_string())];
+    print_response(
+        client.post_file(path, &fields, &name, bytes).await?,
+        global.output,
+        false,
+    )
 }
 
 async fn fetch_all(client: &ApiClient, path: &str, base_query: Query) -> Result<Value> {
@@ -639,6 +667,16 @@ async fn run_metrics(
             add_csv_values(&mut query, "domains", &args.domains);
             list_get(client, global, "/metrics/top_sources", query).await
         }
+        MetricsCommand::Locations(args) => {
+            let mut query = project_query(client)?;
+            add_owned_media_filters(&mut query, &args.filters);
+            add_csv_values(&mut query, "collection_ids", &args.collection_ids);
+            print_response(
+                client.get("/metrics/locations", &query).await?,
+                global.output,
+                false,
+            )
+        }
         MetricsCommand::AgentTraffic(args) => {
             let mut query = project_query(client)?;
             add_dates(&mut query, &args.dates, true);
@@ -688,6 +726,16 @@ async fn run_metrics(
                 client,
                 global,
                 "/reports/ai_model_insights/ai_overview_results",
+                args,
+                true,
+            )
+            .await
+        }
+        MetricsCommand::DeclinedAnswers(args) => {
+            ai_model_get(
+                client,
+                global,
+                "/reports/ai_model_insights/declined_answers",
                 args,
                 true,
             )
@@ -797,6 +845,86 @@ async fn run_search_console(
         list_get(client, global, path, query).await
     } else {
         print_response(client.get(path, &query).await?, global.output, false)
+    }
+}
+
+async fn run_bing_webmaster(
+    client: &ApiClient,
+    global: &GlobalArgs,
+    command: BingWebmasterCommand,
+) -> Result<()> {
+    let (path, args, list) = match command {
+        BingWebmasterCommand::Summary(args) => ("/bing_webmaster/summary", args, false),
+        BingWebmasterCommand::Timeseries(args) => ("/bing_webmaster/timeseries", args, false),
+        BingWebmasterCommand::Queries(args) => ("/bing_webmaster/queries", args, true),
+        BingWebmasterCommand::Pages(args) => ("/bing_webmaster/pages", args, true),
+    };
+    let mut query = project_query(client)?;
+    add_dates(&mut query, &args.dates, true);
+    query.push_opt("granularity", args.granularity);
+    query.push_opt("sort", args.sort);
+    if list {
+        list_get(client, global, path, query).await
+    } else {
+        print_response(client.get(path, &query).await?, global.output, false)
+    }
+}
+
+async fn run_fact_check(
+    client: &ApiClient,
+    global: &GlobalArgs,
+    command: FactCheckCommand,
+) -> Result<()> {
+    let mut query = project_query(client)?;
+    match command {
+        FactCheckCommand::Summary {
+            dates,
+            model,
+            fact_sheet_id,
+        } => {
+            add_dates(&mut query, &dates, true);
+            query.push_opt("model", model);
+            query.push_opt("fact_sheet_id", fact_sheet_id);
+            print_response(
+                client.get("/fact_check/summary", &query).await?,
+                global.output,
+                false,
+            )
+        }
+        FactCheckCommand::Findings(args) => {
+            add_dates(&mut query, &args.dates, true);
+            query.push_opt("status", args.status);
+            query.push_opt("model", args.model);
+            query.push_opt("fixed", args.fixed);
+            query.push_opt("fact_sheet_id", args.fact_sheet_id);
+            list_get(client, global, "/fact_check/findings", query).await
+        }
+        FactCheckCommand::Finding { id, dates } => {
+            add_dates(&mut query, &dates, true);
+            print_response(
+                client
+                    .get(&format!("/fact_check/findings/{id}"), &query)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        FactCheckCommand::Facts {
+            status,
+            fact_sheet_id,
+        } => {
+            query.push_opt("status", status);
+            query.push_opt("fact_sheet_id", fact_sheet_id);
+            print_response(
+                client.get("/fact_check/facts", &query).await?,
+                global.output,
+                true,
+            )
+        }
+        FactCheckCommand::Sheets { status } => {
+            query.push_opt("status", status);
+            list_get(client, global, "/fact_check/sheets", query).await
+        }
     }
 }
 
@@ -985,6 +1113,7 @@ fn sentiment_breakdown_query(client: &ApiClient, args: SentimentBreakdownArgs) -
     query.push_opt("model", args.model);
     query.push_opt("collection_id", args.collection_id);
     query.push_opt("country_code", args.country_code);
+    query.push_opt("location_id", args.location_id);
     query.push_opt("language_code", args.language_code);
     query.push_opt("brand_kind", args.brand_kind);
     query.push_opt("analysis", args.analysis);
@@ -1225,12 +1354,14 @@ async fn run_prompts(
 ) -> Result<()> {
     match command {
         PromptsCommand::Create(args) => {
-            let body = json!({
+            let body = compact_object(json!({
                 "project_id": client.project_id()?,
                 "prompts": args.prompts,
                 "country_code": args.country_code,
                 "language_code": args.language_code,
-            });
+                "location_ids": optional_vec(&args.location_ids),
+                "include_country": args.include_country,
+            }));
             print_response(client.post("/prompts", body).await?, global.output, false)
         }
         PromptsCommand::Import { rows_file } => {
@@ -1246,6 +1377,9 @@ async fn run_prompts(
                 global.output,
                 false,
             )
+        }
+        PromptsCommand::ImportFile { file } => {
+            post_project_file(client, global, "/prompts/import_file", &file).await
         }
         PromptsCommand::RemoveTags(args) => {
             let body = compact_object(json!({
@@ -1591,6 +1725,79 @@ async fn run_projects(
                 client
                     .post(&format!("/project_drafts/{id}/finalize"), body)
                     .await?,
+                global.output,
+                false,
+            )
+        }
+    }
+}
+
+async fn run_locations(
+    client: &ApiClient,
+    global: &GlobalArgs,
+    command: LocationsCommand,
+) -> Result<()> {
+    match command {
+        LocationsCommand::List { country_code } => {
+            let mut query = project_query(client)?;
+            query.push_opt("country_code", country_code.as_deref());
+            print_response(
+                client.get("/dimensions/locations", &query).await?,
+                global.output,
+                false,
+            )
+        }
+        LocationsCommand::Lookup {
+            query: place_query,
+            country_code,
+        } => {
+            let mut query = project_query(client)?;
+            query.push(("query".into(), place_query));
+            query.push_opt("country_code", country_code.as_deref());
+            print_response(
+                client.get("/locations/lookup", &query).await?,
+                global.output,
+                false,
+            )
+        }
+        LocationsCommand::Create(args) => {
+            let body = compact_object(json!({
+                "project_id": client.project_id()?,
+                "query": args.query,
+                "label": args.label,
+                "kind": args.kind,
+                "latitude": args.latitude,
+                "longitude": args.longitude,
+                "country_code": args.country_code,
+                "region": args.region,
+                "city": args.city,
+                "district": args.district,
+                "postal_code": args.postal_code,
+                "timezone": args.timezone,
+            }));
+            print_response(client.post("/locations", body).await?, global.output, false)
+        }
+        LocationsCommand::Update { id, label } => {
+            let body = json!({
+                "project_id": client.project_id()?,
+                "label": label,
+            });
+            print_response(
+                client.patch(&format!("/locations/{id}"), body).await?,
+                global.output,
+                false,
+            )
+        }
+        LocationsCommand::Delete {
+            id,
+            delete_prompts,
+            yes,
+        } => {
+            confirm_delete(&format!("location {id}"), yes)?;
+            let mut query = project_query(client)?;
+            query.push_bool("delete_prompts", delete_prompts);
+            print_response(
+                client.delete(&format!("/locations/{id}"), &query).await?,
                 global.output,
                 false,
             )

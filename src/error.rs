@@ -50,9 +50,9 @@ pub fn format_error(error: &CliError) -> String {
         "ERR_MISSING_AUTH" | "ERR_INVALID_API_KEY" => {
             Some("Run: llmpulse config set api_key <your-api-key>")
         }
-        "ERR_REVOKED_API_KEY" => {
-            Some("This API key has been revoked. Generate a new one in the LLM Pulse dashboard.")
-        }
+        "ERR_REVOKED_API_KEY" => Some(
+            "This API key was revoked or has expired. Generate a new one in the LLM Pulse dashboard.",
+        ),
         "ERR_PROJECT_NOT_FOUND" => Some("Run: llmpulse dimensions projects list"),
         "ERR_RATE_LIMITED" => Some("Wait a moment, then try the request again."),
         _ => None,

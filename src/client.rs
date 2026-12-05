@@ -89,19 +89,89 @@ impl ApiClient {
         query: &[(String, String)],
         body: Option<Value>,
     ) -> Result<ApiResponse> {
-        let url = format!("{}{}", self.config.base_url.trim_end_matches('/'), path);
+        let url = self.url(path);
+        let mut request = self.http.request(method.clone(), &url).query(query);
+        if let Some(body) = &body {
+            request = request.json(body);
+        }
+        self.send(&method, &url, request, body.as_ref()).await
+    }
+
+    /// A multipart/form-data POST: the text fields, then the file as a part
+    /// named `file`. Built by hand, so the CLI needs no multipart dependency.
+    pub async fn post_file(
+        &self,
+        path: &str,
+        fields: &[(&str, String)],
+        file_name: &str,
+        bytes: Vec<u8>,
+    ) -> Result<ApiResponse> {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_nanos())
+            .unwrap_or_default();
+        let mut boundary = format!("llmpulse-cli-{}-{nanos:x}", std::process::id());
+        while bytes
+            .windows(boundary.len())
+            .any(|window| window == boundary.as_bytes())
+        {
+            boundary.push('x');
+        }
+        let file_name: String = file_name
+            .chars()
+            .filter(|c| !matches!(c, '"' | '\\' | '\r' | '\n'))
+            .collect();
+
+        let mut body = Vec::with_capacity(bytes.len() + 512);
+        for (name, value) in fields {
+            body.extend_from_slice(
+                format!(
+                    "--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+                )
+                .as_bytes(),
+            );
+        }
+        body.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{file_name}\"\r\n\
+                 Content-Type: application/octet-stream\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(&bytes);
+        body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+
+        let url = self.url(path);
+        let request = self
+            .http
+            .post(&url)
+            .header(
+                header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .body(body);
+        self.send(&Method::POST, &url, request, None).await
+    }
+
+    fn url(&self, path: &str) -> String {
+        format!("{}{}", self.config.base_url.trim_end_matches('/'), path)
+    }
+
+    async fn send(
+        &self,
+        method: &Method,
+        url: &str,
+        request: reqwest::RequestBuilder,
+        body: Option<&Value>,
+    ) -> Result<ApiResponse> {
         let started = Instant::now();
         if self.config.verbose {
             eprintln!("{method} {url}");
-            if let Some(body) = &body {
+            if let Some(body) = body {
                 eprintln!("{body}");
             }
         }
 
-        let mut request = self.http.request(method.clone(), &url).query(query);
-        if let Some(body) = body {
-            request = request.json(&body);
-        }
         let response = request.send().await?;
         let status = response.status();
         let status_text = status.canonical_reason().unwrap_or("Unknown status");

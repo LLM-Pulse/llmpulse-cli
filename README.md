@@ -74,6 +74,8 @@ llmpulse webhooks create \
 | `dimensions` | Projects, competitors, prompts, executions, sources, mentions, citations, locales, models, and bots |
 | `metrics` | Timeseries, summary, prompt performance, share of voice, top sources, AI crawler traffic, and AI referral traffic |
 | `search-console` | Search Console properties, summary, timeseries, queries, pages and rows, and the opportunities, cannibalization, decay, brand-split and ai-visibility-gaps reports (`--property` reads one or combines several) |
+| `bing-webmaster` | Synced Bing Webmaster Tools summary, timeseries, top queries and top pages of the project's connected site |
+| `fact-check` | Fact Check summary, findings (with status, model and fixed filters), one finding's detail and the facts answers are checked against |
 | `web-analytics` | Live native queries against the project's connected web analytics provider (GA4, Adobe, Matomo, PostHog, Plausible, Piano) |
 | `citations` | Grouped citation intelligence, citing-domain mention share, URL details, occurrences, and cached content |
 | `answers`, `sentiments` | AI responses, sentiment records, and sentiment by topic and by tag |

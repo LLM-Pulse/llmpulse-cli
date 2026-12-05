@@ -71,6 +71,16 @@ pub enum Command {
         #[command(subcommand)]
         command: SearchConsoleCommand,
     },
+    /// Query the synced Bing Webmaster Tools data of the project's connected site.
+    BingWebmaster {
+        #[command(subcommand)]
+        command: BingWebmasterCommand,
+    },
+    /// Read Fact Check: accuracy, the wrong claims AI answers make about the brand, and its facts.
+    FactCheck {
+        #[command(subcommand)]
+        command: FactCheckCommand,
+    },
     /// Query the project's connected web analytics provider live, in its own query format.
     WebAnalytics {
         #[command(subcommand)]
@@ -110,6 +120,11 @@ pub enum Command {
     Prompts {
         #[command(subcommand)]
         command: PromptsCommand,
+    },
+    /// List, look up, create, rename, and delete tracking locations.
+    Locations {
+        #[command(subcommand)]
+        command: LocationsCommand,
     },
     /// Create, update, and delete competitors.
     Competitors {
@@ -225,6 +240,9 @@ pub struct FilterArgs {
     pub collection_id: Option<String>,
     #[arg(long)]
     pub country_code: Option<String>,
+    /// Saved location ID, comma-separated IDs, or "none" for country-level prompts.
+    #[arg(long)]
+    pub location_id: Option<String>,
     #[arg(long)]
     pub language_code: Option<String>,
     #[arg(long)]
@@ -247,6 +265,9 @@ pub struct OwnedMediaFilterArgs {
     pub collection_id: Option<String>,
     #[arg(long)]
     pub country_code: Option<String>,
+    /// Saved location ID, comma-separated IDs, or "none" for country-level prompts.
+    #[arg(long)]
+    pub location_id: Option<String>,
     #[arg(long)]
     pub language_code: Option<String>,
     #[arg(long)]
@@ -468,6 +489,15 @@ pub struct TopSourcesArgs {
 }
 
 #[derive(Clone, Debug, Args)]
+pub struct LocationsMetricsArgs {
+    #[command(flatten)]
+    pub filters: OwnedMediaFilterArgs,
+    /// Tags (collections) to include at once, as a union; combines with --collection-id.
+    #[arg(long, value_delimiter = ',')]
+    pub collection_ids: Vec<u64>,
+}
+
+#[derive(Clone, Debug, Args)]
 pub struct AgentTrafficArgs {
     #[command(flatten)]
     pub dates: DateArgs,
@@ -512,11 +542,14 @@ pub enum MetricsCommand {
     PromptSummary(PromptSummaryArgs),
     Sov(MetricArgs),
     TopSources(TopSourcesArgs),
+    /// Per-location AI visibility metrics, country baseline delta and local leaders.
+    Locations(LocationsMetricsArgs),
     AgentTraffic(AgentTrafficArgs),
     AiTraffic(AiTrafficArgs),
     AiModelSummary(AiModelArgs),
     AiModelPositions(AiModelArgs),
     AiOverviewResults(AiModelArgs),
+    DeclinedAnswers(AiModelArgs),
 }
 
 #[derive(Clone, Debug, Default, Args)]
@@ -593,6 +626,86 @@ pub enum SearchConsoleCommand {
     BrandSplit(SearchConsoleArgs),
     /// Top queries matched against the prompts the project tracks in AI answers.
     AiVisibilityGaps(SearchConsoleArgs),
+}
+
+#[derive(Clone, Debug, Default, Args)]
+pub struct BingWebmasterArgs {
+    #[command(flatten)]
+    pub dates: DateArgs,
+    /// Timeseries: day (default), week or month.
+    #[arg(long)]
+    pub granularity: Option<String>,
+    /// Queries and pages: impressions (default), clicks, ctr, avg_impression_position or avg_click_position.
+    #[arg(long)]
+    pub sort: Option<String>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum BingWebmasterCommand {
+    /// Clicks, impressions and CTR over the range, from the daily site totals.
+    Summary(BingWebmasterArgs),
+    /// The daily totals bucketed by day, week or month.
+    Timeseries(BingWebmasterArgs),
+    /// Top Bing search queries, summed over the Bing weeks in the range.
+    Queries(BingWebmasterArgs),
+    /// Top landing pages, summed over the Bing weeks in the range.
+    Pages(BingWebmasterArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct FactCheckFindingsArgs {
+    #[command(flatten)]
+    pub dates: DateArgs,
+    /// Only the findings of one fact sheet. Omit for the website facts.
+    #[arg(long)]
+    pub fact_sheet_id: Option<u64>,
+    /// confirmed (default), partly_true or not_error.
+    #[arg(long)]
+    pub status: Option<String>,
+    /// Only the answers of one AI model.
+    #[arg(long)]
+    pub model: Option<String>,
+    /// true: only findings marked fixed; false: only the others. Omit for both.
+    #[arg(long)]
+    pub fixed: Option<bool>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum FactCheckCommand {
+    /// Accuracy over the range, its trend per tracking period and the findings by status.
+    Summary {
+        #[command(flatten)]
+        dates: DateArgs,
+        /// Only the answers of one AI model.
+        #[arg(long)]
+        model: Option<String>,
+        /// Report on one fact sheet instead of the website facts.
+        #[arg(long)]
+        fact_sheet_id: Option<u64>,
+    },
+    /// Findings with answers in the range, the most serious and most repeated first.
+    Findings(FactCheckFindingsArgs),
+    /// One finding: the truth, example answers, the pages that state it and the effect of a fix.
+    Finding {
+        id: u64,
+        #[command(flatten)]
+        dates: DateArgs,
+    },
+    /// The facts AI answers are checked against.
+    Facts {
+        /// active, conflict or off. Omit for all three.
+        #[arg(long)]
+        status: Option<String>,
+        /// The facts of one fact sheet instead of the website facts.
+        #[arg(long)]
+        fact_sheet_id: Option<u64>,
+    },
+    /// Fact sheets: facts the team set for a period or a document, each checked on its own collection.
+    Sheets {
+        /// draft, active or archived. Omit for all three.
+        #[arg(long)]
+        status: Option<String>,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -725,6 +838,9 @@ pub struct SentimentBreakdownArgs {
     pub collection_id: Option<String>,
     #[arg(long)]
     pub country_code: Option<String>,
+    /// Saved location ID, comma-separated IDs, or "none" for country-level prompts.
+    #[arg(long)]
+    pub location_id: Option<String>,
     #[arg(long)]
     pub language_code: Option<String>,
     #[arg(long)]
@@ -887,6 +1003,13 @@ pub enum PromptsCommand {
         #[arg(long)]
         rows_file: String,
     },
+    /// Import prompts from a CSV or .xlsx file (its first sheet) with the
+    /// columns of the app's CSV import: prompt, country, language, tags.
+    ImportFile {
+        /// The spreadsheet to send, up to 5 MB.
+        #[arg(long)]
+        file: String,
+    },
     AssignTags(PromptAssignTagsArgs),
     /// Detach tags from prompts; the tags and the prompts are kept.
     RemoveTags(PromptRemoveTagsArgs),
@@ -926,6 +1049,72 @@ pub struct PromptCreateArgs {
     pub country_code: String,
     #[arg(long)]
     pub language_code: String,
+    /// Optional saved location IDs (same country code) to create prompts for.
+    #[arg(long, value_delimiter = ',')]
+    pub location_ids: Vec<u64>,
+    /// When --location-ids is given, also create the country-level prompt (default true).
+    #[arg(long)]
+    pub include_country: Option<bool>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum LocationsCommand {
+    /// List saved tracking locations for a project.
+    List {
+        #[arg(long)]
+        country_code: Option<String>,
+    },
+    /// Look up candidate places by name without saving them.
+    Lookup {
+        #[arg(long)]
+        query: String,
+        #[arg(long)]
+        country_code: Option<String>,
+    },
+    /// Save a tracking location from coordinates and kind, or from an unambiguous query.
+    Create(LocationCreateArgs),
+    /// Rename a saved tracking location (label only).
+    Update {
+        id: u64,
+        #[arg(long)]
+        label: String,
+    },
+    /// Discard a saved tracking location.
+    Delete {
+        id: u64,
+        /// Also delete tracked prompts attached to this location.
+        #[arg(long)]
+        delete_prompts: bool,
+        #[arg(long)]
+        yes: bool,
+    },
+}
+
+#[derive(Debug, Args)]
+pub struct LocationCreateArgs {
+    #[arg(long)]
+    pub query: Option<String>,
+    #[arg(long)]
+    pub label: Option<String>,
+    /// city, neighborhood or point.
+    #[arg(long)]
+    pub kind: Option<String>,
+    #[arg(long, allow_hyphen_values = true)]
+    pub latitude: Option<f64>,
+    #[arg(long, allow_hyphen_values = true)]
+    pub longitude: Option<f64>,
+    #[arg(long)]
+    pub country_code: Option<String>,
+    #[arg(long)]
+    pub region: Option<String>,
+    #[arg(long)]
+    pub city: Option<String>,
+    #[arg(long)]
+    pub district: Option<String>,
+    #[arg(long)]
+    pub postal_code: Option<String>,
+    #[arg(long)]
+    pub timezone: Option<String>,
 }
 
 #[derive(Debug, Args)]
@@ -1305,6 +1494,9 @@ pub struct UrlListFilterArgs {
     pub collection_id: Option<String>,
     #[arg(long)]
     pub country_code: Option<String>,
+    /// Saved location ID, comma-separated IDs, or "none" for country-level prompts.
+    #[arg(long)]
+    pub location_id: Option<String>,
     #[arg(long)]
     pub language_code: Option<String>,
     #[arg(long)]
@@ -1652,7 +1844,7 @@ pub struct TeamInviteArgs {
 
 #[derive(Debug, Subcommand)]
 pub enum ApiKeysCommand {
-    /// List your API keys, newest first, revoked ones included. Never shows a secret.
+    /// List your API keys, newest first, revoked and expired ones included. Never shows a secret.
     List,
     /// Create a key limited to some of your projects. Its token is printed only once.
     Create(ApiKeyCreateArgs),
