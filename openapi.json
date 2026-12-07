@@ -3,7 +3,7 @@
   "info": {
     "title": "LLM Pulse API",
     "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access or fact_check_plan), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.112.1",
+    "version": "1.113.0",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -52,7 +52,7 @@
     },
     {
       "name": "Locations",
-      "description": "Saved geographic tracking locations (city, neighborhood or exact point) attached to prompts. Currently rolling out; accounts outside the rollout receive ERR_INTEGRATION_UNAVAILABLE."
+      "description": "Saved city tracking locations attached to prompts. Not available on white-label portals (403 ERR_INTEGRATION_UNAVAILABLE)."
     },
     {
       "name": "Collections & Tags",
@@ -1546,7 +1546,7 @@
         ],
         "summary": "Per-location visibility metrics",
         "x-llms-description": "Per-location AI visibility metrics (Mention Rate, country baseline and delta_vs_country_pp, AI Visibility Score, avg position, non-brand local leader, models asked and per-model breakdown).",
-        "description": "Per-location AI visibility comparison for every saved tracking location in the project. Returns Mention Rate, country baseline (matching unlocated prompts in the same country restricted to models that answered the location) and delta in percentage points, AI Visibility Score, average mention position, local leader (brand or active competitor on non_brand prompts only), models asked, and per-model breakdown. Supports flat and CSV output. Currently rolling out; accounts outside the rollout receive 403 ERR_INTEGRATION_UNAVAILABLE.",
+        "description": "Per-location AI visibility comparison for every saved tracking location in the project. Returns Mention Rate, country baseline (matching unlocated prompts in the same country restricted to models that answered the location) and delta in percentage points, AI Visibility Score, average mention position, local leader (brand or active competitor on non_brand prompts only), models asked, and per-model breakdown. Supports flat and CSV output.",
         "operationId": "getLocationMetrics",
         "x-mcp-tool": "get_location_summary",
         "parameters": [
@@ -2033,7 +2033,8 @@
                 "qwen",
                 "doubao",
                 "bing_ai_mode",
-                "bing_ai_overview"
+                "bing_ai_overview",
+                "baidu_wenxin"
               ]
             },
             "description": "Keep only the prompts with at least one execution on this AI model, of any outcome and date (the prompts /dimensions/prompt_executions lists for the same model). Prompts have no model of their own, so a prompt with no execution on this model yet (a newly enabled model, or a locale the model does not cover) is left out. An unknown value, or a model the API key's user has not enabled, returns 422 ERR_INVALID_PARAM. from and to still filter prompt creation."
@@ -2851,7 +2852,7 @@
         "x-llms-description": "List saved tracking locations for a project with their prompt counts.",
         "operationId": "listLocations",
         "x-mcp-tool": "list_locations",
-        "description": "Lists the saved tracking locations for a project, optionally narrowed by country_code, together with each location's tracked prompt count. Currently rolling out; accounts outside the rollout receive 403 ERR_INTEGRATION_UNAVAILABLE.",
+        "description": "Lists the saved tracking locations for a project, optionally narrowed by country_code, together with each location's tracked prompt count. Not available on white-label portals (403 ERR_INTEGRATION_UNAVAILABLE).",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -2898,7 +2899,7 @@
         "x-llms-description": "Search candidate cities by name without saving them.",
         "operationId": "findLocation",
         "x-mcp-tool": "find_location",
-        "description": "Searches for candidate cities matching a query string and returns up to six normalized candidates in the canonical location format without saving them. Pass an optional country_code to narrow matches to one supported country. Currently rolling out; accounts outside the rollout receive 403 ERR_INTEGRATION_UNAVAILABLE.",
+        "description": "Searches for candidate cities matching a query string and returns up to six normalized candidates in the canonical location format without saving them. Pass an optional country_code to narrow matches to one supported country. Not available on white-label portals (403 ERR_INTEGRATION_UNAVAILABLE).",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -2958,7 +2959,7 @@
         "operationId": "createLocation",
         "x-mcp-tool": "create_location",
         "x-write": true,
-        "description": "Saves a city as a tracking location in a project from either a city name query or explicit coordinates. kind is optional and only accepts city for now. When a query matches several ambiguous places, returns 422 ERR_LOCATION_AMBIGUOUS with the candidates list in error.meta.candidates. Coordinates, kind and country_code are fixed after creation. Requires a read_write API key. Currently rolling out; accounts outside the rollout receive 403 ERR_INTEGRATION_UNAVAILABLE.",
+        "description": "Saves a city as a tracking location in a project from either a city name query or explicit coordinates. kind is optional and only accepts city for now. When a query matches several ambiguous places, returns 422 ERR_LOCATION_AMBIGUOUS with the candidates list in error.meta.candidates. Coordinates, kind and country_code are fixed after creation. Requires a read_write API key. Not available on white-label portals (403 ERR_INTEGRATION_UNAVAILABLE).",
         "requestBody": {
           "required": true,
           "content": {
@@ -3005,7 +3006,7 @@
         "operationId": "updateLocation",
         "x-mcp-tool": "update_location",
         "x-write": true,
-        "description": "Renames a saved tracking location. Only label can be changed; coordinates, kind and country_code remain fixed after creation. Requires a read_write API key. Currently rolling out; accounts outside the rollout receive 403 ERR_INTEGRATION_UNAVAILABLE.",
+        "description": "Renames a saved tracking location. Only label can be changed; coordinates, kind and country_code remain fixed after creation. Requires a read_write API key. Not available on white-label portals (403 ERR_INTEGRATION_UNAVAILABLE).",
         "parameters": [
           {
             "name": "id",
@@ -3061,7 +3062,7 @@
         "operationId": "deleteLocation",
         "x-mcp-tool": "delete_location",
         "x-write": true,
-        "description": "Discards a saved tracking location from a project. When tracked prompts still belong to the location, returns 409 ERR_LOCATION_IN_USE with error.meta.prompts_count unless delete_prompts=true is passed to delete those prompts first. Requires a read_write API key. Currently rolling out; accounts outside the rollout receive 403 ERR_INTEGRATION_UNAVAILABLE.",
+        "description": "Discards a saved tracking location from a project. When tracked prompts still belong to the location, returns 409 ERR_LOCATION_IN_USE with error.meta.prompts_count unless delete_prompts=true is passed to delete those prompts first. Requires a read_write API key. Not available on white-label portals (403 ERR_INTEGRATION_UNAVAILABLE).",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -5575,7 +5576,8 @@
                 "qwen",
                 "doubao",
                 "bing_ai_mode",
-                "bing_ai_overview"
+                "bing_ai_overview",
+                "baidu_wenxin"
               ]
             },
             "description": "Restrict the comparison to one AI model of AI Model Insights, whether or not that model is enabled for the API key's user. Any other value returns 422 ERR_INVALID_PARAM (invalid model)."
@@ -13715,7 +13717,8 @@
             "qwen",
             "doubao",
             "bing_ai_mode",
-            "bing_ai_overview"
+            "bing_ai_overview",
+            "baidu_wenxin"
           ]
         },
         "description": "Filter by one AI model. It must be a model enabled for the API key's user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message."
@@ -13743,7 +13746,8 @@
             "qwen",
             "doubao",
             "bing_ai_mode",
-            "bing_ai_overview"
+            "bing_ai_overview",
+            "baidu_wenxin"
           ]
         },
         "description": "Filter by one AI model. It must be a model enabled for the API key's user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message. The legacy values google-ai-mode and google-ai-overview are also accepted, as ai_mode and ai_overview."
@@ -13771,10 +13775,11 @@
             "qwen",
             "doubao",
             "bing_ai_mode",
-            "bing_ai_overview"
+            "bing_ai_overview",
+            "baidu_wenxin"
           ]
         },
-        "description": "Filter by one AI model. Only chatgpt, ai_overview, ai_mode, perplexity, gemini, naver_ai, baidu_ai, naver_ai_tab, qwen, doubao, bing_ai_mode and bing_ai_overview are accepted: any other value, including another model enabled for the API key's user, returns 422 ERR_INVALID_PARAM (invalid model). One of those twelve that the user has not enabled also returns 422 ERR_INVALID_PARAM, with the valid values in the message."
+        "description": "Filter by one AI model. Only chatgpt, ai_overview, ai_mode, perplexity, gemini, naver_ai, baidu_ai, naver_ai_tab, qwen, doubao, bing_ai_mode, bing_ai_overview and baidu_wenxin are accepted: any other value, including another model enabled for the API key's user, returns 422 ERR_INVALID_PARAM (invalid model). One of those thirteen that the user has not enabled also returns 422 ERR_INVALID_PARAM, with the valid values in the message."
       },
       "CollectionId": {
         "name": "collection_id",
@@ -14755,7 +14760,8 @@
                         "qwen",
                         "doubao",
                         "bing_ai_mode",
-                        "bing_ai_overview"
+                        "bing_ai_overview",
+                        "baidu_wenxin"
                       ]
                     },
                     "description": "The AI models the run asks, fixed when it starts"
@@ -14794,7 +14800,8 @@
                         "qwen",
                         "doubao",
                         "bing_ai_mode",
-                        "bing_ai_overview"
+                        "bing_ai_overview",
+                        "baidu_wenxin"
                       ]
                     }
                   },
@@ -16783,7 +16790,8 @@
               "qwen",
               "doubao",
               "bing_ai_mode",
-              "bing_ai_overview"
+              "bing_ai_overview",
+              "baidu_wenxin"
             ],
             "description": "The model filter; always ai_overview on the AI Overview report"
           },
@@ -18110,7 +18118,8 @@
                         "qwen",
                         "doubao",
                         "bing_ai_mode",
-                        "bing_ai_overview"
+                        "bing_ai_overview",
+                        "baidu_wenxin"
                       ]
                     },
                     "executed_at": {
@@ -19529,7 +19538,7 @@
             "items": {
               "type": "integer"
             },
-            "description": "Optional saved tracking location IDs (same country_code as the request) to create prompts for. Each prompt text is created once per target. Currently rolling out; accounts outside the rollout receive 403 ERR_INTEGRATION_UNAVAILABLE."
+            "description": "Optional saved tracking location IDs (same country_code as the request) to create prompts for. Each prompt text is created once per target. Not available on white-label portals (403 ERR_INTEGRATION_UNAVAILABLE)."
           },
           "include_country": {
             "type": "boolean",
@@ -24281,7 +24290,8 @@
               "qwen",
               "doubao",
               "bing_ai_mode",
-              "bing_ai_overview"
+              "bing_ai_overview",
+              "baidu_wenxin"
             ]
           },
           "executed_at": {
@@ -24672,7 +24682,8 @@
               "qwen",
               "doubao",
               "bing_ai_mode",
-              "bing_ai_overview"
+              "bing_ai_overview",
+              "baidu_wenxin"
             ]
           },
           "title": {
@@ -24881,7 +24892,8 @@
                 "qwen",
                 "doubao",
                 "bing_ai_mode",
-                "bing_ai_overview"
+                "bing_ai_overview",
+                "baidu_wenxin"
               ]
             }
           },
@@ -25236,7 +25248,7 @@
           },
           "tracked": {
             "type": "boolean",
-            "description": "Whether scheduled runs include this prompt. False when its project is paused or beyond the plan's project limit, when the prompt is beyond the plan's prompt limit (the oldest prompts up to the limit run), or while a located prompt is waiting for location tracking rollout"
+            "description": "Whether scheduled runs include this prompt. False when its project is paused or beyond the plan's project limit, when the prompt is beyond the plan's prompt limit (the oldest prompts up to the limit run), or when none of the account's enabled AI models support its saved location"
           },
           "untracked_reason": {
             "type": "string",
@@ -25329,7 +25341,8 @@
               "qwen",
               "doubao",
               "bing_ai_mode",
-              "bing_ai_overview"
+              "bing_ai_overview",
+              "baidu_wenxin"
             ]
           },
           "fan_out_queries": {
@@ -25437,7 +25450,8 @@
                 "qwen",
                 "doubao",
                 "bing_ai_mode",
-                "bing_ai_overview"
+                "bing_ai_overview",
+                "baidu_wenxin"
               ]
             }
           },
@@ -25722,7 +25736,8 @@
               "qwen",
               "doubao",
               "bing_ai_mode",
-              "bing_ai_overview"
+              "bing_ai_overview",
+              "baidu_wenxin"
             ]
           },
           "analysis": {
@@ -28166,7 +28181,7 @@
                 },
                 "location_id": {
                   "type": "integer",
-                  "description": "Optional saved tracking location ID in this project (must match the row's country_code). Currently rolling out; accounts outside the rollout receive 403 ERR_INTEGRATION_UNAVAILABLE."
+                  "description": "Optional saved tracking location ID in this project (must match the row's country_code). Not available on white-label portals (403 ERR_INTEGRATION_UNAVAILABLE)."
                 },
                 "tags": {
                   "type": "array",
