@@ -107,7 +107,7 @@ fn reports_the_rust_cli_version() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8(output.stdout).unwrap().trim(),
-        "llmpulse 2.3.1"
+        "llmpulse 2.4.0"
     );
 }
 
@@ -1010,6 +1010,103 @@ fn reads_the_web_analytics_schema_for_the_project() {
     let request = receiver.recv().unwrap();
     assert_eq!(request.method, "GET");
     assert_eq!(request.path, "/api/v1/web_analytics/schema?project_id=42");
+    handle.join().unwrap();
+}
+
+#[test]
+fn reads_the_search_console_schema_for_the_project() {
+    let (base_url, receiver, handle) =
+        mock_server(200, r#"{"provider":"google_search_console","rules":[]}"#);
+    let output = run(
+        &base_url,
+        &["search-console", "schema", "--project-id", "42"],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let request = receiver.recv().unwrap();
+    assert_eq!(request.method, "GET");
+    assert_eq!(request.path, "/api/v1/search_console/schema?project_id=42");
+    handle.join().unwrap();
+}
+
+#[test]
+fn sends_a_native_search_console_query_as_an_object() {
+    let (base_url, receiver, handle) = mock_server(200, r#"{"columns":[],"rows":[]}"#);
+    let output = run(
+        &base_url,
+        &[
+            "search-console",
+            "query",
+            "--property",
+            "sc-domain:example.com",
+            "--query",
+            r#"{"startDate":"2026-11-01","endDate":"2026-11-30","scope":"generativeAi","dimensions":["page"]}"#,
+            "--project-id",
+            "42",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let request = receiver.recv().unwrap();
+    assert_eq!(request.method, "POST");
+    assert_eq!(request.path, "/api/v1/search_console/query");
+    let body: serde_json::Value = serde_json::from_str(&request.body).unwrap();
+    assert_eq!(
+        body,
+        serde_json::json!({
+            "project_id": 42,
+            "property": "sc-domain:example.com",
+            "query": {
+                "startDate": "2026-11-01",
+                "endDate": "2026-11-30",
+                "scope": "generativeAi",
+                "dimensions": ["page"]
+            }
+        })
+    );
+    handle.join().unwrap();
+}
+
+#[test]
+fn queries_search_console_ai_comparison_with_filters() {
+    let (base_url, receiver, handle) =
+        mock_server(200, r#"{"data":[],"total":0,"page":1,"per_page":20}"#);
+    let output = run(
+        &base_url,
+        &[
+            "search-console",
+            "ai-comparison",
+            "--search-type",
+            "webMultimodal",
+            "--view",
+            "gaps",
+            "--country",
+            "usa",
+            "--project-id",
+            "42",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let request = receiver.recv().unwrap();
+    assert_eq!(request.method, "GET");
+    assert!(
+        request
+            .path
+            .starts_with("/api/v1/search_console/ai_comparison?")
+    );
+    assert!(request.path.contains("search_type=webMultimodal"));
+    assert!(request.path.contains("view=gaps"));
+    assert!(request.path.contains("country=usa"));
     handle.join().unwrap();
 }
 

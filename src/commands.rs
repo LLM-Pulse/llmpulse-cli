@@ -1,7 +1,7 @@
 use std::{
     fs,
     io::{self, IsTerminal},
-    path::{Path, PathBuf},
+    path::PathBuf,
     time::Duration,
 };
 
@@ -297,28 +297,6 @@ async fn list_get(
     }
     add_pagination(&mut query, global);
     print_response(client.get(path, &query).await?, global.output, true)
-}
-
-/// Sends a local file as the `file` part of a multipart body with the
-/// project, the shape of the REST twins of the MCP file tools.
-async fn post_project_file(
-    client: &ApiClient,
-    global: &GlobalArgs,
-    path: &str,
-    file: &str,
-) -> Result<()> {
-    let bytes = fs::read(file)
-        .map_err(|error| CliError::Usage(format!("--file: cannot read {file}: {error}")))?;
-    let name = Path::new(file)
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "upload".to_owned());
-    let fields = [("project_id", client.project_id()?.to_string())];
-    print_response(
-        client.post_file(path, &fields, &name, bytes).await?,
-        global.output,
-        false,
-    )
 }
 
 async fn fetch_all(client: &ApiClient, path: &str, base_query: Query) -> Result<Value> {
@@ -806,6 +784,57 @@ async fn run_search_console(
                 false,
             );
         }
+        SearchConsoleCommand::Schema => {
+            return print_response(
+                client
+                    .get("/search_console/schema", &project_query(client)?)
+                    .await?,
+                global.output,
+                false,
+            );
+        }
+        SearchConsoleCommand::Query(args) => {
+            let text = match (args.source.query, args.source.file) {
+                (Some(query), _) => query,
+                (None, Some(file)) => fs::read_to_string(&file).map_err(|error| {
+                    CliError::Usage(format!("--file: cannot read {file}: {error}"))
+                })?,
+                (None, None) => unreachable!("clap requires --query or --file"),
+            };
+            let query_value: Value = serde_json::from_str(&text).map_err(|error| {
+                CliError::Usage(format!("--query must be a valid JSON object: {error}"))
+            })?;
+            let mut body = json!({
+                "project_id": client.project_id()?,
+                "query": query_value,
+            });
+            if let Some(property) = args.property {
+                body["property"] = Value::String(property);
+            }
+            return print_response(
+                client.post("/search_console/query", body).await?,
+                global.output,
+                false,
+            );
+        }
+        SearchConsoleCommand::AiComparison(args) => {
+            let mut query = project_query(client)?;
+            add_dates(&mut query, &args.dates, true);
+            query.push_opt("property", args.property);
+            query.push_opt("search_type", args.search_type);
+            query.push_opt("country", args.country);
+            query.push_opt("device", args.device);
+            query.push_opt("filters", args.filters);
+            query.push_opt("data_state", args.data_state);
+            query.push_opt("compare", args.compare);
+            query.push_opt("view", args.view);
+            query.push_opt("section", args.section);
+            query.push_opt("search", args.search);
+            query.push_opt("sort", args.sort);
+            query.push_opt("direction", args.direction);
+            query.push_opt("min_impressions", args.min_impressions);
+            return list_get(client, global, "/search_console/ai_comparison", query).await;
+        }
         SearchConsoleCommand::Summary(args) => ("/search_console/summary", args, false),
         SearchConsoleCommand::Timeseries(args) => ("/search_console/timeseries", args, false),
         SearchConsoleCommand::Queries(args) => ("/search_console/queries", args, true),
@@ -828,6 +857,7 @@ async fn run_search_console(
     query.push_opt("granularity", args.granularity);
     query.push_opt("sort", args.sort);
     query.push_opt("search_type", args.search_type);
+    query.push_opt("scope", args.scope);
     query.push_opt("data_state", args.data_state);
     // One JSON value, which is how the API takes an array of objects.
     query.push_opt("filters", args.filters);
@@ -1377,9 +1407,6 @@ async fn run_prompts(
                 global.output,
                 false,
             )
-        }
-        PromptsCommand::ImportFile { file } => {
-            post_project_file(client, global, "/prompts/import_file", &file).await
         }
         PromptsCommand::RemoveTags(args) => {
             let body = compact_object(json!({

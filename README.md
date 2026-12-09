@@ -13,7 +13,7 @@ The npm package installs the native binary for your platform. You can also downl
 To install from source with Cargo:
 
 ```bash
-cargo install --git https://github.com/LLM-Pulse/llmpulse-cli --tag v2.3.1 --locked
+cargo install --git https://github.com/LLM-Pulse/llmpulse-cli --tag v2.4.0 --locked
 ```
 
 You can also run the container locally:
@@ -73,7 +73,7 @@ llmpulse webhooks create \
 | `status`, `diff`, `report`, `watch` | Project summaries and terminal reports |
 | `dimensions` | Projects, competitors, prompts, executions, sources, mentions, citations, locales, models, and bots |
 | `metrics` | Timeseries, summary, prompt performance, share of voice, top sources, AI crawler traffic, and AI referral traffic |
-| `search-console` | Search Console properties, summary, timeseries, queries, pages and rows, and the opportunities, cannibalization, decay, brand-split and ai-visibility-gaps reports (`--property` reads one or combines several) |
+| `search-console` | Search Console properties (including creator Platform Properties), summary, timeseries, queries, pages, rows (`--scope generativeAi`, `webMultimodal`, `brandedClassification`), native `schema` and `query` passthrough, and the `ai-comparison`, opportunities, cannibalization, decay, brand-split and ai-visibility-gaps reports (`--property` reads one or combines several) |
 | `bing-webmaster` | Synced Bing Webmaster Tools summary, timeseries, top queries and top pages of the project's connected site |
 | `fact-check` | Fact Check summary, findings (with status, model and fixed filters), one finding's detail and the facts answers are checked against |
 | `web-analytics` | Live native queries against the project's connected web analytics provider (GA4, Adobe, Matomo, PostHog, Plausible, Piano) |

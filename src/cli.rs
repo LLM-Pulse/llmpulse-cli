@@ -296,7 +296,7 @@ pub struct DimensionListArgs {
     /// Restrict to your own properties (shopping, ads, owned media, Reddit).
     #[arg(long)]
     pub owned: bool,
-    /// Owned media provider: youtube, instagram, facebook, tiktok, linkedin, mobile_apps.
+    /// Owned media provider: youtube, instagram, facebook, tiktok, linkedin, x, threads, mobile_apps, trustpilot.
     #[arg(long)]
     pub provider: Option<String>,
     /// Mobile app store: google_play or app_store.
@@ -362,7 +362,7 @@ pub enum DimensionsCommand {
 
 #[derive(Clone, Debug, Args)]
 pub struct OwnedMediaSummaryArgs {
-    /// youtube, instagram, facebook, tiktok, linkedin, mobile_apps or overview.
+    /// youtube, instagram, facebook, tiktok, linkedin, x, threads, mobile_apps, reddit, trustpilot or overview.
     #[arg(long)]
     pub provider: String,
     #[command(flatten)]
@@ -371,7 +371,7 @@ pub struct OwnedMediaSummaryArgs {
 
 #[derive(Clone, Debug, Args)]
 pub struct OwnedMediaCitingPromptsArgs {
-    /// youtube, instagram, facebook, tiktok or linkedin.
+    /// youtube, instagram, facebook, tiktok, linkedin, x or threads.
     #[arg(long)]
     pub provider: String,
     /// The post or video URL (or a profile or channel URL).
@@ -565,9 +565,12 @@ pub struct SearchConsoleArgs {
     pub granularity: Option<String>,
     #[arg(long)]
     pub sort: Option<String>,
-    /// Search surface: web (default), image, video, news, discover, googleNews.
+    /// Search surface: web (default), webMultimodal, image, video, news, discover, googleNews.
     #[arg(long)]
     pub search_type: Option<String>,
+    /// Performance scope: overall (default) or generativeAi (AI Overviews, AI Mode, Discover AI; since 2026-05-18).
+    #[arg(long)]
+    pub scope: Option<String>,
     /// final (default) counts only finalized rows; all includes the most recent days.
     #[arg(long)]
     pub data_state: Option<String>,
@@ -626,6 +629,77 @@ pub enum SearchConsoleCommand {
     BrandSplit(SearchConsoleArgs),
     /// Top queries matched against the prompts the project tracks in AI answers.
     AiVisibilityGaps(SearchConsoleArgs),
+    /// Compare Generative AI vs Classic (non-AI) Search across totals, devices, countries, sections and pages.
+    AiComparison(SearchConsoleAiComparisonArgs),
+    /// Show connected Search Console properties and the native searchAnalytics.query JSON format.
+    Schema,
+    /// Run one live, read-only query in Google Search Console's native searchAnalytics.query JSON format.
+    Query(SearchConsoleQueryArgs),
+}
+
+#[derive(Clone, Debug, Default, Args)]
+pub struct SearchConsoleAiComparisonArgs {
+    #[command(flatten)]
+    pub dates: DateArgs,
+    /// Property id to read (default: the primary one), or a comma-separated list or all to combine several.
+    #[arg(long)]
+    pub property: Option<String>,
+    /// Search surface supporting generative AI: web (default), webMultimodal or discover.
+    #[arg(long)]
+    pub search_type: Option<String>,
+    /// ISO 3166-1 alpha-3 country filter (e.g. usa, esp, gbr).
+    #[arg(long)]
+    pub country: Option<String>,
+    /// Device filter: desktop, mobile or tablet (unsupported for discover).
+    #[arg(long)]
+    pub device: Option<String>,
+    /// JSON array of {dimension, operator, expression}, combined with AND.
+    #[arg(long)]
+    pub filters: Option<String>,
+    /// final (default) counts only finalized rows; all includes the most recent days.
+    #[arg(long)]
+    pub data_state: Option<String>,
+    /// Compare headline totals against the preceding window of equal length (true or false).
+    #[arg(long)]
+    pub compare: Option<bool>,
+    /// Page preset: all (default), gaps, zero_click, winners, gainers or losers.
+    #[arg(long)]
+    pub view: Option<String>,
+    /// Filter pages to one top-level URL section (e.g. /blog/, /solutions/, /).
+    #[arg(long)]
+    pub section: Option<String>,
+    /// Case-insensitive substring filter on page URL.
+    #[arg(long)]
+    pub search: Option<String>,
+    /// Sort key for pages (ai_impressions, ai_clicks, ai_share, ai_ctr, classic_impressions, ctr_diff_pp, etc.).
+    #[arg(long)]
+    pub sort: Option<String>,
+    /// Sort direction: asc or desc (default: desc).
+    #[arg(long)]
+    pub direction: Option<String>,
+    /// Minimum impressions threshold for gaps and zero_click views.
+    #[arg(long)]
+    pub min_impressions: Option<u32>,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct SearchConsoleQueryArgs {
+    /// Optional single connected Search Console property id (omit for primary).
+    #[arg(long)]
+    pub property: Option<String>,
+    #[command(flatten)]
+    pub source: SearchConsoleQuerySource,
+}
+
+#[derive(Clone, Debug, Args)]
+#[group(required = true, multiple = false)]
+pub struct SearchConsoleQuerySource {
+    /// Native Google searchAnalytics.query JSON object.
+    #[arg(long)]
+    pub query: Option<String>,
+    /// File holding a native Google searchAnalytics.query JSON object.
+    #[arg(long)]
+    pub file: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Args)]
@@ -1002,13 +1076,6 @@ pub enum PromptsCommand {
     Import {
         #[arg(long)]
         rows_file: String,
-    },
-    /// Import prompts from a CSV or .xlsx file (its first sheet) with the
-    /// columns of the app's CSV import: prompt, country, language, tags.
-    ImportFile {
-        /// The spreadsheet to send, up to 5 MB.
-        #[arg(long)]
-        file: String,
     },
     AssignTags(PromptAssignTagsArgs),
     /// Detach tags from prompts; the tags and the prompts are kept.

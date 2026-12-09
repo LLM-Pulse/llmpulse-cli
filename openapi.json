@@ -3,7 +3,7 @@
   "info": {
     "title": "LLM Pulse API",
     "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access or fact_check_plan), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.113.0",
+    "version": "1.117.0",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -100,7 +100,7 @@
     },
     {
       "name": "Search Console",
-      "description": "Google Search Console performance data (impressions, clicks, CTR, average position) for projects with a connected GSC property: headline totals, time series, top queries and top pages. Growth plan and above."
+      "description": "Google Search Console performance data (impressions, clicks, CTR, average position) for projects with connected website or platform properties (YouTube, Instagram, TikTok, X): headline totals, time series, top queries and pages, Generative AI vs Classic Search comparisons, and a live native Search Analytics passthrough. Growth plan and above."
     },
     {
       "name": "Bing Webmaster Tools",
@@ -707,6 +707,36 @@
                   },
                   "google_play_url": {
                     "type": "string"
+                  },
+                  "owned_media": {
+                    "type": "object",
+                    "description": "Social/app URLs for the owned_media step (Growth+)",
+                    "properties": {
+                      "youtube_channel_url": {
+                        "type": "string"
+                      },
+                      "instagram_profile_url": {
+                        "type": "string"
+                      },
+                      "facebook_page_url": {
+                        "type": "string"
+                      },
+                      "tiktok_profile_url": {
+                        "type": "string"
+                      },
+                      "x_profile_url": {
+                        "type": "string"
+                      },
+                      "threads_profile_url": {
+                        "type": "string"
+                      },
+                      "app_store_url": {
+                        "type": "string"
+                      },
+                      "google_play_url": {
+                        "type": "string"
+                      }
+                    }
                   },
                   "suggest": {
                     "type": "boolean",
@@ -2034,7 +2064,8 @@
                 "doubao",
                 "bing_ai_mode",
                 "bing_ai_overview",
-                "baidu_wenxin"
+                "baidu_wenxin",
+                "walmart_sparky"
               ]
             },
             "description": "Keep only the prompts with at least one execution on this AI model, of any outcome and date (the prompts /dimensions/prompt_executions lists for the same model). Prompts have no model of their own, so a prompt with no execution on this model yet (a newly enabled model, or a locale the model does not cover) is left out. An unknown value, or a model the API key's user has not enabled, returns 422 ERR_INVALID_PARAM. from and to still filter prompt creation."
@@ -2507,74 +2538,6 @@
           },
           "403": {
             "$ref": "#/components/responses/InsufficientScope"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/UnprocessableEntity"
-          }
-        }
-      }
-    },
-    "/prompts/import_file": {
-      "post": {
-        "tags": [
-          "Prompts"
-        ],
-        "summary": "Import prompts from a file",
-        "x-llms-description": "Import prompts from a CSV or .xlsx file sent as multipart/form-data, with the columns of the app's CSV import (not available yet).",
-        "operationId": "importPromptsFile",
-        "x-mcp-tool": "import_prompts_file",
-        "x-write": true,
-        "description": "Not available yet: until file imports are enabled, the call returns ERR_INTEGRATION_UNAVAILABLE (403). The app's CSV import with the file itself: a multipart/form-data body with project_id and the file as a part named file, a CSV or an .xlsx workbook (its first sheet) of up to 5 MB and 10,000 rows. The file is recognized by its bytes, never by its name or declared type, and formulas are never evaluated: a cell gives the value its spreadsheet saved. The columns are those of the app's import: prompt, then optional country, language and tags (separated by | or ,), under a header row or in that order; country and language take codes or names and default to the project's. Duplicates are skipped and existing prompts still get the row's tags. As in the app, the prompt limits count only the new prompts: when they would exceed the project or the plan, the call returns ERR_LIMIT_REACHED and imports nothing, so a full account can still tag the prompts it holds. A file that cannot be read returns ERR_INVALID_PARAM with error.meta.reason file_missing, file_empty or file_too_large, or a message naming the problem; rows that cannot be imported come back in row_errors, among them a row that would add a new prompt over 2,000 bytes. The MCP tool import_prompts_file takes the same file through the MCP files extension, so its rows never pass through the conversation. `tracked`, `warning` and `first_runs_wait_until` read as on POST /prompts/import. Requires a `read_write` scope API key and, for team members, create access to Prompts.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "project_id",
-                  "file"
-                ],
-                "properties": {
-                  "project_id": {
-                    "type": "integer"
-                  },
-                  "file": {
-                    "type": "string",
-                    "format": "binary",
-                    "description": "A CSV or .xlsx file (its first sheet is read) of up to 5 MB and 10,000 rows, with the columns of the app's CSV import"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Nothing new was created (every row was a duplicate)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PromptsImportFileResponse"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Prompts imported",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PromptsImportFileResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/FileImportsForbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -6465,7 +6428,7 @@
           "Owned Media & Communities"
         ],
         "summary": "List owned-media citations",
-        "x-llms-description": "Owned-media citations by platform (provider=youtube, instagram, facebook, tiktok, linkedin, mobile_apps, trustpilot): cited content flagged as yours or not, Trustpilot ratings and reviews of the brand and its competitors, plus per-entity activity by tracking period (view=activity) (Growth+).",
+        "x-llms-description": "Owned-media citations by platform (provider=youtube, instagram, facebook, tiktok, linkedin, x, threads, mobile_apps, trustpilot): cited content flagged as yours or not, Trustpilot ratings and reviews of the brand and its competitors, plus per-entity activity by tracking period (view=activity) (Growth+).",
         "operationId": "listOwnedMedia",
         "x-mcp-tool": "list_owned_media",
         "x-plan": "growth",
@@ -6492,6 +6455,8 @@
                 "facebook",
                 "tiktok",
                 "linkedin",
+                "x",
+                "threads",
                 "mobile_apps",
                 "trustpilot"
               ]
@@ -6612,7 +6577,7 @@
           "Owned Media & Communities"
         ],
         "summary": "Get an owned-media summary",
-        "x-llms-description": "The summary of one Owned Media platform (provider=youtube, instagram, facebook, tiktok, linkedin, mobile_apps, reddit, trustpilot) or the cross-platform overview, with KPIs, previous-period comparison, weekly totals, activity by reporting period and Reddit charts (Growth+).",
+        "x-llms-description": "The summary of one Owned Media platform (provider=youtube, instagram, facebook, tiktok, linkedin, x, threads, mobile_apps, reddit, trustpilot) or the cross-platform overview, with KPIs, previous-period comparison, weekly totals, activity by reporting period and Reddit charts (Growth+).",
         "operationId": "getOwnedMediaSummary",
         "x-mcp-tool": "get_owned_media_summary",
         "x-plan": "growth",
@@ -6633,6 +6598,8 @@
                 "facebook",
                 "tiktok",
                 "linkedin",
+                "x",
+                "threads",
                 "mobile_apps",
                 "reddit",
                 "trustpilot",
@@ -6791,7 +6758,7 @@
           "Owned Media & Communities"
         ],
         "summary": "List the answers citing an owned-media item",
-        "x-llms-description": "One YouTube video or channel, or one Instagram, Facebook, TikTok or LinkedIn post or profile, with the AI answers that cited it: prompt, answer id, model, date and an excerpt (Growth+).",
+        "x-llms-description": "One YouTube video or channel, or one Instagram, Facebook, TikTok, LinkedIn, X or Threads post or profile, with the AI answers that cited it: prompt, answer id, model, date and an excerpt (Growth+).",
         "operationId": "listOwnedMediaCitingPrompts",
         "x-mcp-tool": "list_owned_media_citing_prompts",
         "x-plan": "growth",
@@ -6817,7 +6784,9 @@
                 "instagram",
                 "facebook",
                 "tiktok",
-                "linkedin"
+                "linkedin",
+                "x",
+                "threads"
               ]
             },
             "description": "The platform the item belongs to"
@@ -7119,7 +7088,7 @@
           "Owned Media & Communities"
         ],
         "summary": "Get a project's owned-media profiles",
-        "x-llms-description": "The owned-media profiles a project claims per platform (YouTube, app stores, Instagram, Facebook, TikTok, LinkedIn, Reddit), with name, avatar and scrape status, plus the current value of every editable field (Growth+).",
+        "x-llms-description": "The owned-media profiles a project claims per platform (YouTube, app stores, Instagram, Facebook, TikTok, LinkedIn, X, Threads, Reddit), with name, avatar and scrape status, plus the current value of every editable field (Growth+).",
         "operationId": "getOwnedMediaProfiles",
         "x-mcp-tool": "get_owned_media_profiles",
         "x-plan": "growth",
@@ -7189,12 +7158,16 @@
                     "facebook_page_url": null,
                     "tiktok_profile_url": null,
                     "linkedin_company_url": null,
+                    "x_profile_url": null,
+                    "threads_profile_url": null,
                     "youtube_extra_profile_urls": [],
                     "mobile_apps_extra_profile_urls": [],
                     "instagram_extra_profile_urls": [],
                     "facebook_extra_profile_urls": [],
                     "tiktok_extra_profile_urls": [],
                     "linkedin_extra_profile_urls": [],
+                    "x_extra_profile_urls": [],
+                    "threads_extra_profile_urls": [],
                     "reddit_subreddits": [
                       "acme"
                     ],
@@ -7291,6 +7264,16 @@
                     "nullable": true,
                     "description": "The main LinkedIn page URL: a company (/company/...), school (/school/...) or showcase (/showcase/...) page. An empty string or null clears it"
                   },
+                  "x_profile_url": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The main X (Twitter) profile URL. An empty string or null clears it"
+                  },
+                  "threads_profile_url": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The main Threads profile URL. An empty string or null clears it"
+                  },
                   "youtube_extra_profile_urls": {
                     "type": "array",
                     "items": {
@@ -7332,6 +7315,20 @@
                       "type": "string"
                     },
                     "description": "FULL replacement list of extra LinkedIn company, school or showcase page URLs (at most 10); [] clears it"
+                  },
+                  "x_extra_profile_urls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "FULL replacement list of extra X profile URLs (at most 10); [] clears it"
+                  },
+                  "threads_extra_profile_urls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "FULL replacement list of extra Threads profile URLs (at most 10); [] clears it"
                   },
                   "reddit_subreddits": {
                     "type": "array",
@@ -8119,7 +8116,7 @@
         ],
         "summary": "List Search Console properties (Growth+)",
         "x-llms-description": "The Google Search Console properties connected to a project (up to 10, from one or more Google accounts), primary first: the values the property parameter of the other Search Console endpoints accepts (Growth+).",
-        "description": "The Google Search Console properties connected to the project, up to max_properties, from one or more Google accounts, primary first. Each id is a value the property parameter of the other /search_console endpoints accepts: omit it for the primary property, pass one id, or a comma-separated list or all to combine several. type is domain (sc-domain:example.com, which counts every subdomain and protocol) or url_prefix. status reconnect_required means Google refused the stored access; reconnect the property in Preferences > Project Settings > Connections. An empty data list means the project has no Search Console connection. Requires the Growth plan or above.",
+        "description": "The Google Search Console properties connected to the project, up to max_properties, from one or more Google accounts, primary first. Each id is a value the property parameter of the other /search_console endpoints accepts: omit it for the primary property, pass one id, or a comma-separated list or all to combine several. type is domain (sc-domain:example.com, which counts every subdomain and protocol), url_prefix, or platform (sc-creator-profile:... for YouTube, Instagram, TikTok or X creator profiles, which also include platform and handle). status reconnect_required means Google refused the stored access; reconnect the property in Preferences > Project Settings > Connections. An empty data list means the project has no Search Console connection. Requires the Growth plan or above.",
         "operationId": "listSearchConsoleProperties",
         "x-mcp-tool": "list_search_console_properties",
         "x-plan": "growth",
@@ -8189,10 +8186,11 @@
                 "page",
                 "query",
                 "searchAppearance",
+                "brandedClassification",
                 "property"
               ]
             },
-            "description": "Optional breakdown aggregated over the range. country and device are lowercased; page and query keep the casing Google returns, because a page URL is case sensitive. property gives one row per property read (see the property parameter)."
+            "description": "Optional breakdown aggregated over the range. country and device are lowercased; page and query keep the casing Google returns, because a page URL is case sensitive. brandedClassification groups Google''s native branded vs non-branded split (not available with scope=generativeAi). property gives one row per property read (see the property parameter)."
           },
           {
             "name": "limit",
@@ -8206,6 +8204,9 @@
           },
           {
             "$ref": "#/components/parameters/GscSearchType"
+          },
+          {
+            "$ref": "#/components/parameters/GscScope"
           },
           {
             "$ref": "#/components/parameters/GscFilters"
@@ -8281,6 +8282,9 @@
           },
           {
             "$ref": "#/components/parameters/GscSearchType"
+          },
+          {
+            "$ref": "#/components/parameters/GscScope"
           },
           {
             "$ref": "#/components/parameters/GscFilters"
@@ -8473,6 +8477,9 @@
             "$ref": "#/components/parameters/GscSearchType"
           },
           {
+            "$ref": "#/components/parameters/GscScope"
+          },
+          {
             "$ref": "#/components/parameters/GscFilters"
           },
           {
@@ -8537,7 +8544,7 @@
               "type": "string"
             },
             "example": "page,query",
-            "description": "Comma-separated dimensions to group by, 1 to 3 of date, country, device, page, query, searchAppearance, property. Each becomes a field of every row; country and device values are lowercase. property is the Search Console property the row comes from (see the property parameter)."
+            "description": "Comma-separated dimensions to group by, 1 to 3 of date, country, device, page, query, searchAppearance, brandedClassification, property. Each becomes a field of every row; country and device values are lowercase. property is the Search Console property the row comes from (see the property parameter)."
           },
           {
             "$ref": "#/components/parameters/GscRange"
@@ -8576,6 +8583,9 @@
           },
           {
             "$ref": "#/components/parameters/GscSearchType"
+          },
+          {
+            "$ref": "#/components/parameters/GscScope"
           },
           {
             "$ref": "#/components/parameters/GscFilters"
@@ -8894,6 +8904,9 @@
             "$ref": "#/components/parameters/GscSearchType"
           },
           {
+            "$ref": "#/components/parameters/GscScope"
+          },
+          {
             "$ref": "#/components/parameters/GscFilters"
           },
           {
@@ -9007,8 +9020,8 @@
           "Search Console"
         ],
         "summary": "Search Console queries vs AI tracking (Growth+)",
-        "x-llms-description": "Top Google queries matched against the project's prompts, by exact text or by a search their AI answers ran (match_type), with each matched prompt's Brand Visibility; unmatched_only lists the demand no prompt tracks (Growth+).",
-        "description": "The property's queries with at least min_impressions impressions, most impressions first, each matched against the project's prompts. A query matches a prompt with the same text (match_type prompt) or, failing that, a prompt whose AI answers ran that same search in the window (match_type fan_out). Both matches are exact and deliberately conservative: the same text once both are lowercased, accents and similar letters folded the way AI answers are matched for brand mentions, spacing squeezed and leading or trailing punctuation dropped (best crm for agencies matches Best CRM for agencies?, but not What is the best CRM for agencies, and matches a search only when the answer ran exactly that search). When two prompts share a text (other countries or languages), the oldest is the match. When several prompts ran a search, the match is the one with the most answers running it, then the oldest. Searches are read from the successful answers of the project's live prompts in the window, over the account's enabled models; only some models report them, mainly ChatGPT, and they are usually much longer than a Google query, so fan_out matches are few. A matched query carries its prompt_id, match_type, responses (the prompt's AI answers in the same window, over the account's enabled models) and brand_visibility, the percent of those answers that mention the brand (null before any answer), as /metrics/prompt_summary computes it. unmatched_only=true lists only the queries no prompt matches: search demand the AI tracking does not cover yet, the strongest candidates to add as prompts. Rows with a prompt and a low brand_visibility are queries people search for where AI answers rarely mention the brand; how low is low is the caller's choice. matched_count counts the qualifying queries a prompt matches, either way. A team member also needs read access to the Overview, which holds prompt-level Brand Visibility, or gets ERR_INSUFFICIENT_PERMISSION; one without read access to Query Fan-Out gets only the text matches. Reads Google's top 25,000 queries per property (truncated: true when reached) and excludes anonymized queries. Requires a connected Search Console property (Growth+). Live reads only: under stored reads it returns ERR_INVALID_PARAM. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying.",
+        "x-llms-description": "Top Google queries matched against the project's prompts, by exact text, by a search their AI answers ran, or approximately by a search holding every word of the query (match_type), with each matched prompt's Brand Visibility; unmatched_only lists the demand no prompt tracks (Growth+).",
+        "description": "The property's queries with at least min_impressions impressions, most impressions first, each matched against the project's prompts. A query matches a prompt with the same text (match_type prompt), failing that a prompt whose AI answers ran that same search in the window (match_type fan_out), and failing both a prompt whose AI answers ran a search that contains every word of the query, in any order (match_type fan_out_words). The first two are exact and deliberately conservative: the same text once both are lowercased, accents and similar letters folded the way AI answers are matched for brand mentions, spacing squeezed and leading or trailing punctuation dropped (best crm for agencies matches Best CRM for agencies?, but not What is the best CRM for agencies, and matches a search only when the answer ran exactly that search). fan_out_words is approximate: each word of the query, short words and numbers included, must appear as a whole word in one search, compared the same way, and the query needs at least two words that are neither a number nor a common short word such as for, de or und, so a one-word query such as crm never matches this way. The search can still ask something narrower than the query, which is why these rows have a match_type of their own. When two prompts share a text (other countries or languages), the oldest is the match. When several prompts ran a matching search, the match is the one whose answers ran such searches most often, then the oldest. Searches are read from the successful answers of the project's live prompts in the window, over the account's enabled models; only some models report them, mainly ChatGPT, and they are usually much longer than a Google query, so exact fan_out matches are few. A matched query carries its prompt_id, match_type, responses (the prompt's AI answers in the same window, over the account's enabled models) and brand_visibility, the percent of those answers that mention the brand (null before any answer), as /metrics/prompt_summary computes it. unmatched_only=true lists only the queries no prompt matches, approximately or exactly: search demand the AI tracking does not cover yet, the strongest candidates to add as prompts. Rows with a prompt and a low brand_visibility are queries people search for where AI answers rarely mention the brand; how low is low is the caller's choice. matched_count counts the qualifying queries a prompt matches, whatever the match_type. A team member also needs read access to the Overview, which holds prompt-level Brand Visibility, or gets ERR_INSUFFICIENT_PERMISSION; one without read access to Query Fan-Out gets only the text matches. Reads Google's top 25,000 queries per property (truncated: true when reached) and excludes anonymized queries. Requires a connected Search Console property (Growth+). Live reads only: under stored reads it returns ERR_INVALID_PARAM. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying.",
         "operationId": "getSearchConsoleAiVisibilityGaps",
         "x-mcp-tool": "get_search_console_ai_visibility_gaps",
         "x-plan": "growth",
@@ -9077,6 +9090,319 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SearchConsoleAiVisibilityGapsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/SearchConsoleForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/search_console/ai_comparison": {
+      "get": {
+        "tags": [
+          "Search Console"
+        ],
+        "summary": "Search Console Generative AI vs Classic comparison (Growth+)",
+        "x-llms-description": "Compares Google Search Console Generative AI performance (scope=generativeAi; AI Overviews, AI Mode, Discover AI, available since 2026-05-18) against Overall and derived Classic (non-AI) Search across totals, devices, countries, URL sections and fragment-folded pages with gap, zero-click, winner, gainer and loser views (Growth+).",
+        "description": "Compares Google Search Console Generative AI performance (scope=generativeAi, available since 2026-05-18 across web, webMultimodal and discover) against Overall and derived Classic (non-AI) Search for the project over a date range. Classic figures are derived as Overall minus Generative AI (clamped at zero). Returns headline totals, AI share of impressions and clicks, CTR gap (AI minus Classic in percentage points), optional period-over-period deltas against the preceding window of equal length, device and country comparisons, URL section rollups, page coverage stats and paginated fragment-folded pages. Use view to focus on all pages, gaps (high classic impressions, low or zero AI share), zero_click (high AI impressions with lower CTR than classic), winners (strong AI CTR or click share), gainers or losers (period-over-period AI momentum). Requires a connected Search Console property (Growth+) and live reads. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access and ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google is unavailable or over quota; wait for Retry-After seconds before retrying.",
+        "operationId": "getSearchConsoleAiComparison",
+        "x-mcp-tool": "get_search_console_ai_comparison",
+        "x-plan": "growth",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/GscProperty"
+          },
+          {
+            "$ref": "#/components/parameters/GscRange"
+          },
+          {
+            "$ref": "#/components/parameters/GscFrom"
+          },
+          {
+            "$ref": "#/components/parameters/GscTo"
+          },
+          {
+            "name": "search_type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "web",
+                "webMultimodal",
+                "discover"
+              ],
+              "default": "web"
+            },
+            "description": "Search surface that supports Generative AI performance."
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional ISO 3166-1 alpha-3 country filter (e.g. usa, esp, gbr)."
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "desktop",
+                "mobile",
+                "tablet"
+              ]
+            },
+            "description": "Optional device filter (not supported when search_type=discover)."
+          },
+          {
+            "$ref": "#/components/parameters/GscFilters"
+          },
+          {
+            "$ref": "#/components/parameters/GscDataState"
+          },
+          {
+            "name": "compare",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "description": "Compare headline totals against the preceding window of equal length."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "gaps",
+                "zero_click",
+                "winners",
+                "gainers",
+                "losers"
+              ],
+              "default": "all"
+            },
+            "description": "Page filter preset (all, gaps, zero_click, winners, gainers or losers)."
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter pages to one top-level URL section (e.g. /blog/, /solutions/, /)."
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Case-insensitive substring filter on page URL."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ai_impressions",
+                "ai_clicks",
+                "ai_share",
+                "ai_ctr",
+                "classic_impressions",
+                "classic_clicks",
+                "classic_ctr",
+                "ctr_diff_pp",
+                "overall_impressions",
+                "overall_clicks",
+                "position",
+                "ai_clicks_change",
+                "ai_impressions_change"
+              ]
+            },
+            "description": "Sort key for pages (defaults to the best column for the selected view)."
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            },
+            "description": "Sort direction."
+          },
+          {
+            "name": "min_impressions",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            "description": "Optional minimum impressions threshold for gaps and zero_click views."
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Generative AI vs Classic Search Console comparison",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchConsoleAiComparisonResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/SearchConsoleForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/search_console/schema": {
+      "get": {
+        "tags": [
+          "Search Console"
+        ],
+        "summary": "Search Console live query format (Growth+)",
+        "x-llms-description": "How to query Google Search Console live in Google's native searchAnalytics.query format: connected properties, allowed fields, supported types, scopes, dimensions, filter operators, rules and worked examples (Growth+).",
+        "description": "Describes how to run native Google Search Console Search Analytics API v1 queries against the project via POST /search_console/query: the project's connected properties (website and platform properties), the allowed request body fields, supported types (including webMultimodal), scopes (overall and generativeAi), dimensions (including hour and brandedClassification), filter operators, aggregation types, data states (including hourly_all), enforced rules and worked examples. Requires a connected Search Console property and the Growth plan or above; otherwise returns ERR_SEARCH_CONSOLE_NOT_CONNECTED (404) or ERR_PLAN_REQUIRED (403).",
+        "operationId": "getSearchConsoleSchema",
+        "x-mcp-tool": "get_search_console_schema",
+        "x-plan": "growth",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Native Search Console query schema and connected properties",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchConsoleSchemaResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/SearchConsoleForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/search_console/query": {
+      "post": {
+        "tags": [
+          "Search Console"
+        ],
+        "summary": "Live native Search Console query (Growth+)",
+        "x-llms-description": "Live, read-only query in Google Search Console's native searchAnalytics.query JSON format (scope=generativeAi, webMultimodal, brandedClassification, filterLists, hourly_all, platform properties) pinned to a connected property (Growth+).",
+        "description": "Runs a live, read-only query written in Google Search Console's native Search Analytics API v1 searchAnalytics.query JSON format against one of the project's connected properties (primary by default, or one property id from GET /search_console/properties). Any siteUrl in the query body is ignored so only connected properties can be read. Supports every native Search Analytics feature, including scope=generativeAi, type=webMultimodal, brandedClassification, filterLists, hourly_all / hour breakdowns and platform properties (sc-creator-profile:...). rowLimit defaults to 100 and is capped at 25,000. Identical queries are served from a short cache (10 minutes for final data, 5 minutes for all/hourly_all; cached: true). A query Google rejects returns ERR_INVALID_PARAM (422) with Google's validation message. A read: no writable API key is needed and it does not count against the write rate limit. Requires a connected Search Console property (Growth+). Returns ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) when Google refused stored access and ERR_SEARCH_CONSOLE_UPSTREAM (503 with Retry-After) when Google is unavailable, over quota, or the project exceeds 30 uncached native queries per minute.",
+        "operationId": "querySearchConsole",
+        "x-mcp-tool": "query_search_console",
+        "x-plan": "growth",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "project_id",
+                  "query"
+                ],
+                "properties": {
+                  "project_id": {
+                    "type": "integer"
+                  },
+                  "property": {
+                    "type": "string",
+                    "description": "Optional single Search Console property id from GET /search_console/properties (omit for primary)."
+                  },
+                  "query": {
+                    "description": "Google Search Analytics API v1 searchAnalytics.query JSON body (see GET /search_console/schema). Deliberately untyped so generated clients accept native camelCase objects."
+                  }
+                }
+              },
+              "example": {
+                "project_id": 123,
+                "query": {
+                  "startDate": "2026-11-01",
+                  "endDate": "2026-11-30",
+                  "type": "web",
+                  "scope": "generativeAi",
+                  "dimensions": [
+                    "page"
+                  ],
+                  "rowLimit": 25
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Native Search Console query result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchConsoleQueryResponse"
                 }
               }
             }
@@ -13469,6 +13795,7 @@
           "type": "string",
           "enum": [
             "web",
+            "webMultimodal",
             "image",
             "video",
             "news",
@@ -13477,7 +13804,20 @@
           ],
           "default": "web"
         },
-        "description": "Which search surface to measure. Defaults to web. discover and googleNews carry no query dimension, so Google rejects /search_console/queries for them."
+        "description": "Which search surface to measure. Defaults to web. webMultimodal covers Google Lens, Circle to Search and image search. discover and googleNews carry no query dimension, so Google rejects /search_console/queries for them."
+      },
+      "GscScope": {
+        "name": "scope",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "overall",
+            "generativeAi"
+          ],
+          "default": "overall"
+        },
+        "description": "Performance scope. overall (default) includes all results including generative AI features; generativeAi returns performance in generative AI features only (AI Overviews, AI Mode and Discover AI; supported for search_type web, webMultimodal and discover; available since 2026-05-18; position is null and query, searchAppearance and brandedClassification dimensions are unsupported)."
       },
       "GscFilters": {
         "name": "filters",
@@ -13718,7 +14058,8 @@
             "doubao",
             "bing_ai_mode",
             "bing_ai_overview",
-            "baidu_wenxin"
+            "baidu_wenxin",
+            "walmart_sparky"
           ]
         },
         "description": "Filter by one AI model. It must be a model enabled for the API key's user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message."
@@ -13747,7 +14088,8 @@
             "doubao",
             "bing_ai_mode",
             "bing_ai_overview",
-            "baidu_wenxin"
+            "baidu_wenxin",
+            "walmart_sparky"
           ]
         },
         "description": "Filter by one AI model. It must be a model enabled for the API key's user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message. The legacy values google-ai-mode and google-ai-overview are also accepted, as ai_mode and ai_overview."
@@ -13776,7 +14118,8 @@
             "doubao",
             "bing_ai_mode",
             "bing_ai_overview",
-            "baidu_wenxin"
+            "baidu_wenxin",
+            "walmart_sparky"
           ]
         },
         "description": "Filter by one AI model. Only chatgpt, ai_overview, ai_mode, perplexity, gemini, naver_ai, baidu_ai, naver_ai_tab, qwen, doubao, bing_ai_mode, bing_ai_overview and baidu_wenxin are accepted: any other value, including another model enabled for the API key's user, returns 422 ERR_INVALID_PARAM (invalid model). One of those thirteen that the user has not enabled also returns 422 ERR_INVALID_PARAM, with the valid values in the message."
@@ -14107,23 +14450,6 @@
           }
         }
       },
-      "FileImportsForbidden": {
-        "description": "File imports are not available until they are enabled (ERR_INTEGRATION_UNAVAILABLE). Writes with a read-only key answer ERR_INSUFFICIENT_SCOPE, and a team member without the permission ERR_INSUFFICIENT_PERMISSION, with the same status",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/Error"
-            },
-            "example": {
-              "error": {
-                "code": "ERR_INTEGRATION_UNAVAILABLE",
-                "message": "File imports are not available yet."
-              },
-              "request_id": "abc-123"
-            }
-          }
-        }
-      },
       "GenerationFailed": {
         "description": "The AI generation failed; retry the request",
         "content": {
@@ -14331,7 +14657,8 @@
                 "device",
                 "page",
                 "query",
-                "searchAppearance"
+                "searchAppearance",
+                "brandedClassification"
               ]
             },
             "operator": {
@@ -14761,7 +15088,8 @@
                         "doubao",
                         "bing_ai_mode",
                         "bing_ai_overview",
-                        "baidu_wenxin"
+                        "baidu_wenxin",
+                        "walmart_sparky"
                       ]
                     },
                     "description": "The AI models the run asks, fixed when it starts"
@@ -14801,7 +15129,8 @@
                         "doubao",
                         "bing_ai_mode",
                         "bing_ai_overview",
-                        "baidu_wenxin"
+                        "baidu_wenxin",
+                        "walmart_sparky"
                       ]
                     }
                   },
@@ -18119,7 +18448,8 @@
                         "doubao",
                         "bing_ai_mode",
                         "bing_ai_overview",
-                        "baidu_wenxin"
+                        "baidu_wenxin",
+                        "walmart_sparky"
                       ]
                     },
                     "executed_at": {
@@ -18766,6 +19096,14 @@
                 "type": "string",
                 "nullable": true
               },
+              "x_profile_url": {
+                "type": "string",
+                "nullable": true
+              },
+              "threads_profile_url": {
+                "type": "string",
+                "nullable": true
+              },
               "app_store_url": {
                 "type": "string",
                 "nullable": true
@@ -19354,6 +19692,12 @@
                 "type": "string"
               },
               "tiktok_profile_url": {
+                "type": "string"
+              },
+              "x_profile_url": {
+                "type": "string"
+              },
+              "threads_profile_url": {
                 "type": "string"
               },
               "app_store_url": {
@@ -21532,6 +21876,8 @@
               "facebook",
               "tiktok",
               "linkedin",
+              "x",
+              "threads",
               "trustpilot",
               "reddit"
             ]
@@ -22089,6 +22435,8 @@
               "facebook",
               "tiktok",
               "linkedin",
+              "x",
+              "threads",
               "reddit"
             ]
           },
@@ -22140,6 +22488,14 @@
             "type": "string",
             "nullable": true
           },
+          "x_profile_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "threads_profile_url": {
+            "type": "string",
+            "nullable": true
+          },
           "youtube_extra_profile_urls": {
             "type": "array",
             "items": {
@@ -22171,6 +22527,18 @@
             }
           },
           "linkedin_extra_profile_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "x_extra_profile_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "threads_extra_profile_urls": {
             "type": "array",
             "items": {
               "type": "string"
@@ -24291,7 +24659,8 @@
               "doubao",
               "bing_ai_mode",
               "bing_ai_overview",
-              "baidu_wenxin"
+              "baidu_wenxin",
+              "walmart_sparky"
             ]
           },
           "executed_at": {
@@ -24683,7 +25052,8 @@
               "doubao",
               "bing_ai_mode",
               "bing_ai_overview",
-              "baidu_wenxin"
+              "baidu_wenxin",
+              "walmart_sparky"
             ]
           },
           "title": {
@@ -24893,7 +25263,8 @@
                 "doubao",
                 "bing_ai_mode",
                 "bing_ai_overview",
-                "baidu_wenxin"
+                "baidu_wenxin",
+                "walmart_sparky"
               ]
             }
           },
@@ -25342,7 +25713,8 @@
               "doubao",
               "bing_ai_mode",
               "bing_ai_overview",
-              "baidu_wenxin"
+              "baidu_wenxin",
+              "walmart_sparky"
             ]
           },
           "fan_out_queries": {
@@ -25451,7 +25823,8 @@
                 "doubao",
                 "bing_ai_mode",
                 "bing_ai_overview",
-                "baidu_wenxin"
+                "baidu_wenxin",
+                "walmart_sparky"
               ]
             }
           },
@@ -25737,7 +26110,8 @@
               "doubao",
               "bing_ai_mode",
               "bing_ai_overview",
-              "baidu_wenxin"
+              "baidu_wenxin",
+              "walmart_sparky"
             ]
           },
           "analysis": {
@@ -26241,8 +26615,23 @@
                   "type": "string",
                   "enum": [
                     "domain",
-                    "url_prefix"
+                    "url_prefix",
+                    "platform"
                   ]
+                },
+                "platform": {
+                  "type": "string",
+                  "enum": [
+                    "youtube",
+                    "instagram",
+                    "tiktok",
+                    "x"
+                  ],
+                  "description": "Present for platform properties (sc-creator-profile:...)"
+                },
+                "handle": {
+                  "type": "string",
+                  "description": "Present for platform properties when Google reports an account handle"
                 },
                 "status": {
                   "type": "string",
@@ -26279,7 +26668,8 @@
           },
           "position": {
             "type": "number",
-            "description": "Impression-weighted average position"
+            "nullable": true,
+            "description": "Impression-weighted average position (null when Google omits position, such as scope=generativeAi, discover or googleNews)"
           }
         }
       },
@@ -26333,7 +26723,8 @@
                 },
                 "position": {
                   "type": "number",
-                  "description": "Impression-weighted average position"
+                  "nullable": true,
+                  "description": "Impression-weighted average position (null when Google omits position)"
                 }
               }
             },
@@ -26416,7 +26807,8 @@
                 },
                 "position": {
                   "type": "number",
-                  "description": "Impression-weighted average position"
+                  "nullable": true,
+                  "description": "Impression-weighted average position (null when Google omits position)"
                 }
               }
             }
@@ -26512,7 +26904,8 @@
                 },
                 "position": {
                   "type": "number",
-                  "description": "Impression-weighted average position"
+                  "nullable": true,
+                  "description": "Impression-weighted average position (null when Google omits position)"
                 }
               }
             }
@@ -26617,6 +27010,9 @@
                 "searchAppearance": {
                   "type": "string"
                 },
+                "brandedClassification": {
+                  "type": "string"
+                },
                 "impressions": {
                   "type": "integer"
                 },
@@ -26629,7 +27025,8 @@
                 },
                 "position": {
                   "type": "number",
-                  "description": "Impression-weighted average position"
+                  "nullable": true,
+                  "description": "Impression-weighted average position (null when Google omits position)"
                 },
                 "property": {
                   "type": "string",
@@ -27152,7 +27549,7 @@
           },
           "matched_count": {
             "type": "integer",
-            "description": "Queries with at least min_impressions that match a prompt of the project, counted before unmatched_only leaves them out"
+            "description": "Queries with at least min_impressions that match a prompt of the project, whatever the match_type, counted before unmatched_only leaves them out"
           },
           "page": {
             "type": "integer"
@@ -27208,10 +27605,665 @@
                 "match_type": {
                   "type": "string",
                   "nullable": true,
-                  "description": "How the query matched: prompt (the same text as the prompt) or fan_out (the same text as a search the prompt's AI answers ran in the window); null when no prompt matches"
+                  "description": "How the query matched: prompt (the same text as the prompt), fan_out (the same text as a search the prompt's AI answers ran in the window) or fan_out_words (approximate: a search the prompt's AI answers ran in the window contains every word of the query); null when no prompt matches"
                 }
               }
             }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchConsoleAiMetrics": {
+        "type": "object",
+        "properties": {
+          "impressions": {
+            "type": "integer"
+          },
+          "clicks": {
+            "type": "integer"
+          },
+          "ctr": {
+            "type": "number",
+            "description": "0..1 fraction"
+          }
+        }
+      },
+      "SearchConsoleAiShare": {
+        "type": "object",
+        "properties": {
+          "impressions_pct": {
+            "type": "number",
+            "description": "Percentage (0-100) of overall impressions from generative AI features"
+          },
+          "clicks_pct": {
+            "type": "number",
+            "description": "Percentage (0-100) of overall clicks from generative AI features"
+          }
+        }
+      },
+      "SearchConsoleAiComparisonSlice": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "overall_impressions": {
+            "type": "integer"
+          },
+          "overall_clicks": {
+            "type": "integer"
+          },
+          "overall_ctr": {
+            "type": "number"
+          },
+          "position": {
+            "type": "number",
+            "nullable": true
+          },
+          "ai_impressions": {
+            "type": "integer"
+          },
+          "ai_clicks": {
+            "type": "integer"
+          },
+          "ai_ctr": {
+            "type": "number"
+          },
+          "classic_impressions": {
+            "type": "integer"
+          },
+          "classic_clicks": {
+            "type": "integer"
+          },
+          "classic_ctr": {
+            "type": "number"
+          },
+          "ai_impressions_pct": {
+            "type": "number"
+          },
+          "ai_clicks_pct": {
+            "type": "number"
+          },
+          "ctr_diff_pp": {
+            "type": "number",
+            "description": "Generative AI CTR minus Classic CTR in percentage points"
+          }
+        }
+      },
+      "SearchConsoleAiComparisonSection": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string"
+          },
+          "pages_count": {
+            "type": "integer"
+          },
+          "ai_pages_count": {
+            "type": "integer"
+          },
+          "ai_page_coverage_pct": {
+            "type": "number"
+          },
+          "overall_impressions": {
+            "type": "integer"
+          },
+          "overall_clicks": {
+            "type": "integer"
+          },
+          "overall_ctr": {
+            "type": "number"
+          },
+          "ai_impressions": {
+            "type": "integer"
+          },
+          "ai_clicks": {
+            "type": "integer"
+          },
+          "ai_ctr": {
+            "type": "number"
+          },
+          "classic_impressions": {
+            "type": "integer"
+          },
+          "classic_clicks": {
+            "type": "integer"
+          },
+          "classic_ctr": {
+            "type": "number"
+          },
+          "ai_impressions_pct": {
+            "type": "number"
+          },
+          "ai_clicks_pct": {
+            "type": "number"
+          },
+          "ctr_diff_pp": {
+            "type": "number"
+          }
+        }
+      },
+      "SearchConsoleAiComparisonPageRow": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "overall_impressions": {
+            "type": "integer"
+          },
+          "overall_clicks": {
+            "type": "integer"
+          },
+          "overall_ctr": {
+            "type": "number"
+          },
+          "position": {
+            "type": "number",
+            "nullable": true
+          },
+          "ai_impressions": {
+            "type": "integer"
+          },
+          "ai_clicks": {
+            "type": "integer"
+          },
+          "ai_ctr": {
+            "type": "number"
+          },
+          "classic_impressions": {
+            "type": "integer"
+          },
+          "classic_clicks": {
+            "type": "integer"
+          },
+          "classic_ctr": {
+            "type": "number"
+          },
+          "ai_impressions_pct": {
+            "type": "number"
+          },
+          "ai_clicks_pct": {
+            "type": "number"
+          },
+          "ctr_diff_pp": {
+            "type": "number"
+          },
+          "ai_impressions_previous": {
+            "type": "integer"
+          },
+          "ai_clicks_previous": {
+            "type": "integer"
+          },
+          "ai_impressions_change": {
+            "type": "integer"
+          },
+          "ai_clicks_change": {
+            "type": "integer"
+          }
+        }
+      },
+      "SearchConsoleAiComparisonResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "property": {
+            "$ref": "#/components/schemas/SearchConsoleProperty"
+          },
+          "properties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchConsoleProperty"
+            }
+          },
+          "excluded_properties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchConsoleExcludedProperty"
+            }
+          },
+          "property_errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchConsolePropertyError"
+            }
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "data_through": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "search_type": {
+            "type": "string",
+            "enum": [
+              "web",
+              "webMultimodal",
+              "discover"
+            ]
+          },
+          "generative_ai_available_since": {
+            "type": "string",
+            "format": "date"
+          },
+          "window_predates_generative_ai": {
+            "type": "boolean"
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "overall": {
+                "$ref": "#/components/schemas/SearchConsoleMetrics"
+              },
+              "generative_ai": {
+                "$ref": "#/components/schemas/SearchConsoleAiMetrics"
+              },
+              "classic": {
+                "$ref": "#/components/schemas/SearchConsoleAiMetrics"
+              },
+              "ai_share": {
+                "$ref": "#/components/schemas/SearchConsoleAiShare"
+              },
+              "ctr_diff_pp": {
+                "type": "number"
+              },
+              "ctr_ratio": {
+                "type": "number",
+                "nullable": true
+              }
+            }
+          },
+          "previous": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date"
+              },
+              "to": {
+                "type": "string",
+                "format": "date"
+              },
+              "overall": {
+                "$ref": "#/components/schemas/SearchConsoleMetrics"
+              },
+              "generative_ai": {
+                "$ref": "#/components/schemas/SearchConsoleAiMetrics"
+              },
+              "classic": {
+                "$ref": "#/components/schemas/SearchConsoleAiMetrics"
+              },
+              "ai_share": {
+                "$ref": "#/components/schemas/SearchConsoleAiShare"
+              },
+              "deltas": {
+                "type": "object",
+                "properties": {
+                  "overall_impressions_pct": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "overall_clicks_pct": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "ai_impressions_pct": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "ai_clicks_pct": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "classic_impressions_pct": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "classic_clicks_pct": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "ai_share_impressions_pp": {
+                    "type": "number"
+                  },
+                  "ai_share_clicks_pp": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          },
+          "by_device": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchConsoleAiComparisonSlice"
+            }
+          },
+          "by_country": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchConsoleAiComparisonSlice"
+            }
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchConsoleAiComparisonSection"
+            }
+          },
+          "page_coverage": {
+            "type": "object",
+            "properties": {
+              "total_pages": {
+                "type": "integer"
+              },
+              "ai_pages": {
+                "type": "integer"
+              },
+              "ai_page_coverage_pct": {
+                "type": "number"
+              },
+              "gaps_count": {
+                "type": "integer"
+              },
+              "zero_click_count": {
+                "type": "integer"
+              },
+              "winners_count": {
+                "type": "integer"
+              }
+            }
+          },
+          "view": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchConsoleAiComparisonPageRow"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchConsoleSchemaResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "docs_url": {
+            "type": "string"
+          },
+          "properties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "primary": {
+                  "type": "boolean"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "domain",
+                    "url_prefix",
+                    "platform"
+                  ]
+                },
+                "platform": {
+                  "type": "string",
+                  "enum": [
+                    "youtube",
+                    "instagram",
+                    "tiktok",
+                    "x"
+                  ]
+                },
+                "handle": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "connected",
+                    "reconnect_required"
+                  ]
+                },
+                "last_synced_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "query_language": {
+            "type": "string"
+          },
+          "allowed_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dimensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "filter_operators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aggregation_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "data_states": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "query": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchConsoleQueryResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "property": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "domain",
+                  "url_prefix",
+                  "platform"
+                ]
+              },
+              "platform": {
+                "type": "string",
+                "enum": [
+                  "youtube",
+                  "instagram",
+                  "tiktok",
+                  "x"
+                ]
+              },
+              "handle": {
+                "type": "string"
+              }
+            }
+          },
+          "query": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "cached": {
+            "type": "boolean"
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "response_aggregation_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "metadata": {
+            "type": "object",
+            "properties": {
+              "first_incomplete_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "first_incomplete_hour": {
+                "type": "string"
+              }
+            }
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "dimension",
+                    "metric"
+                  ]
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "clicks": {
+                  "type": "integer"
+                },
+                "impressions": {
+                  "type": "integer"
+                },
+                "ctr": {
+                  "type": "number"
+                },
+                "position": {
+                  "type": "number",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "row_count": {
+            "type": "integer"
           },
           "request_id": {
             "type": "string"
@@ -28252,88 +29304,6 @@
                   "type": "string"
                 }
               }
-            }
-          },
-          "length_warning": {
-            "type": "string",
-            "nullable": true,
-            "description": "Which tracked AI models will skip new prompts that are too long for them"
-          },
-          "prompts_available": {
-            "type": "integer",
-            "nullable": true,
-            "description": "Prompt slots left on the plan; null when unlimited"
-          },
-          "tracked": {
-            "type": "boolean",
-            "description": "Whether scheduled runs include the project the prompts were imported into. False when it is paused or beyond the plan's project limit, so the new prompts do not run until that changes"
-          },
-          "untracked_reason": {
-            "type": "string",
-            "nullable": true,
-            "description": "Why tracked is false: pitch_project, paused or project_limit. Null when tracked"
-          },
-          "warning": {
-            "type": "string",
-            "nullable": true,
-            "description": "What to do when tracked is false, or why some first runs wait when first_runs_wait_until is set. Null otherwise"
-          },
-          "first_runs_wait_until": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "Set when the account's allowance of AI answers left this cycle, or the project's own share of it when the account caps each project's executions, cannot give every new prompt one answer per enabled AI model, so the rest run when the allowance resets at this time (00:00 Europe/Madrid). It counts this request's prompts against what was left when it arrived, not first runs other requests queued moments earlier. Null otherwise, when the allowance is unlimited, when tracked is false or when the account is not active"
-          },
-          "request_id": {
-            "type": "string"
-          }
-        }
-      },
-      "PromptsImportFileResponse": {
-        "type": "object",
-        "required": [
-          "project_id",
-          "processed_rows",
-          "created",
-          "duplicates",
-          "tagged",
-          "created_tags",
-          "row_errors",
-          "length_warning",
-          "prompts_available",
-          "tracked",
-          "untracked_reason",
-          "warning",
-          "first_runs_wait_until",
-          "request_id"
-        ],
-        "properties": {
-          "project_id": {
-            "type": "integer"
-          },
-          "processed_rows": {
-            "type": "integer",
-            "description": "Distinct rows of the file imported or matched to an existing prompt"
-          },
-          "created": {
-            "type": "integer"
-          },
-          "duplicates": {
-            "type": "integer",
-            "description": "Rows that matched an existing prompt (they still get the row's tags, unless a team member lacks update access to Prompts)"
-          },
-          "tagged": {
-            "type": "integer",
-            "description": "New prompt-tag links"
-          },
-          "created_tags": {
-            "type": "integer"
-          },
-          "row_errors": {
-            "type": "array",
-            "description": "Rows of the file that were skipped or whose tags were not added, each a sentence naming its line in the file",
-            "items": {
-              "type": "string"
             }
           },
           "length_warning": {
