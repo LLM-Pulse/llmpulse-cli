@@ -3,7 +3,7 @@
   "info": {
     "title": "LLM Pulse API",
     "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access, fact_check_plan or on_demand_access), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.119.0",
+    "version": "1.121.0",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -6443,8 +6443,8 @@
           "AI & Agent Traffic"
         ],
         "summary": "Preview Shared URL Segmentation rules (Scale plan or above)",
-        "x-llms-description": "Read-only live preview of candidate URL segmentation rules or Segment Language DSL against real project URLs (Scale+).",
-        "description": "Evaluates candidate Shared URL Segmentation rules or Segment Language DSL (dsl_source) against real project URLs (up to 50,000 log URLs or owned cited URLs) without saving. Returns per-segment URL and request coverage, sample matched URLs, and top unmatched URLs so rules can be refined before saving. Read-only POST: works with read-only API keys. Requires the Scale plan or above and Project Settings read permission for team members.",
+        "x-llms-description": "Read-only live preview of candidate URL segmentation rules or Segment Language DSL against real project URLs, with optional additive AI suggestions for unmatched URLs (Scale+).",
+        "description": "Evaluates candidate Shared URL Segmentation rules or Segment Language DSL (dsl_source) against real project URLs (up to 50,000 log URLs or owned cited URLs) without saving. Returns per-segment URL and request coverage, sample matched URLs, and top unmatched URLs. Pass suggest_unmatched=true to receive validated additive AI rule suggestions (new_rule or extend_rule) covering unmatched URLs while keeping existing rules intact (requires an active spendable account, Project Settings update permission for team members, and is unavailable on client portals). Read-only POST: works with read-only API keys. Requires the Scale plan or above and Project Settings read permission for team members.",
         "operationId": "previewUrlSegmentation",
         "x-mcp-tool": "preview_url_segmentation",
         "x-plan": "scale",
@@ -6477,6 +6477,12 @@
           },
           "422": {
             "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "$ref": "#/components/responses/GenerationFailed"
           }
         }
       }
@@ -9912,7 +9918,7 @@
         ],
         "summary": "Live native Search Console query (Growth+)",
         "x-llms-description": "Live, read-only query in Google Search Console's native searchAnalytics.query JSON format (scope=generativeAi, webMultimodal, brandedClassification, filterLists, hourly_all, platform properties) pinned to a connected property (Growth+).",
-        "description": "Runs a live, read-only query written in Google Search Console's native Search Analytics API v1 searchAnalytics.query JSON format against one of the project's connected properties (primary by default, or one property id from GET /search_console/properties). Any siteUrl in the query body is ignored so only connected properties can be read. Supports every native Search Analytics feature, including scope=generativeAi, type=webMultimodal, brandedClassification, filterLists, hourly_all / hour breakdowns and platform properties (sc-creator-profile:...). rowLimit defaults to 100 and is capped at 25,000. Identical queries are served from a short cache (10 minutes for final data, 5 minutes for all/hourly_all; cached: true). A query Google rejects returns ERR_INVALID_PARAM (422) with Google's validation message. A read: no writable API key is needed and it does not count against the write rate limit. Requires a connected Search Console property (Growth+). Returns ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) when Google refused stored access and ERR_SEARCH_CONSOLE_UPSTREAM (503 with Retry-After) when Google is unavailable, over quota, or the project exceeds 30 uncached native queries per minute.",
+        "description": "Runs a live, read-only query written in Google Search Console's native Search Analytics API v1 searchAnalytics.query JSON format against one of the project's connected properties (primary by default, or one property id from GET /search_console/properties). Any siteUrl in the query body is ignored so only connected properties can be read. Supports every native Search Analytics feature, including scope=generativeAi, type=webMultimodal, brandedClassification, filterLists, hourly_all / hour breakdowns and platform properties (sc-creator-profile:...). rowLimit defaults to 100 and is capped at 25,000. Identical queries are served from a short cache (2 hours for recent final data, 6 hours for historical final data, 5 minutes for all/hourly_all; cached: true). A query Google rejects returns ERR_INVALID_PARAM (422) with Google's validation message. A read: no writable API key is needed and it does not count against the write rate limit. Requires a connected Search Console property (Growth+). Returns ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) when Google refused stored access and ERR_SEARCH_CONSOLE_UPSTREAM (503 with Retry-After) when Google is unavailable, over quota, or the project exceeds 30 uncached native queries per minute.",
         "operationId": "querySearchConsole",
         "x-mcp-tool": "query_search_console",
         "x-plan": "growth",
@@ -15773,6 +15779,23 @@
           }
         }
       },
+      "RateLimited": {
+        "description": "Too many requests for this user or project; retry later",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": {
+                "code": "ERR_RATE_LIMITED",
+                "message": "rate_limited"
+              },
+              "request_id": "abc-123"
+            }
+          }
+        }
+      },
       "UnprocessableEntity": {
         "description": "Invalid parameters",
         "content": {
@@ -20644,6 +20667,67 @@
           },
           "other_label": {
             "type": "string"
+          },
+          "suggest_unmatched": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true, generates validated additive AI rule suggestions covering unmatched URLs while keeping existing rules intact."
+          }
+        }
+      },
+      "UrlSegmentationSuggestedAddition": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "new_rule",
+              "extend_rule"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "target_slug": {
+            "type": "string",
+            "nullable": true
+          },
+          "target_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "rule": {
+            "$ref": "#/components/schemas/UrlSegmentationRule"
+          },
+          "add_clauses": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/UrlSegmentationCondition"
+              }
+            }
+          },
+          "dsl_snippet": {
+            "type": "string"
+          },
+          "added_urls": {
+            "type": "integer"
+          },
+          "added_requests": {
+            "type": "integer"
+          },
+          "added_url_share_pct": {
+            "type": "number"
+          },
+          "added_request_share_pct": {
+            "type": "number"
+          },
+          "sample_matched_urls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UrlSegmentationSampleUrl"
+            }
           }
         }
       },
@@ -20699,6 +20783,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UrlSegmentationSampleUrl"
+            }
+          },
+          "suggested_additions": {
+            "type": "array",
+            "description": "Present when suggest_unmatched=true; validated additive AI rule suggestions covering unmatched URLs.",
+            "items": {
+              "$ref": "#/components/schemas/UrlSegmentationSuggestedAddition"
             }
           },
           "request_id": {
@@ -25746,7 +25837,7 @@
           "overall_score": {
             "type": "number",
             "nullable": true,
-            "description": "Null until the report completes, and always for llms_txt"
+            "description": "Null until the report completes, and always for llms_txt. For a robots_txt report whose file was found, the share of AI crawlers that can reach the site (0-100, two decimals): a crawler kept out of only some paths counts as reaching it, one closed site-wide (or all but a few paths) as blocked, the same score a robots.txt GEO audit run reports. A missing file scores 100, an unreadable one 0"
           },
           "created_at": {
             "type": "string",
@@ -25856,7 +25947,7 @@
           "overall_score": {
             "type": "number",
             "nullable": true,
-            "description": "Null until the report completes, and always for llms_txt"
+            "description": "Null until the report completes, and always for llms_txt. For a robots_txt report whose file was found, the share of AI crawlers that can reach the site (0-100, two decimals): a crawler kept out of only some paths counts as reaching it, one closed site-wide (or all but a few paths) as blocked, the same score a robots.txt GEO audit run reports. A missing file scores 100, an unreadable one 0"
           },
           "created_at": {
             "type": "string",

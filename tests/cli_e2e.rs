@@ -107,7 +107,7 @@ fn reports_the_rust_cli_version() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8(output.stdout).unwrap().trim(),
-        "llmpulse 2.5.0"
+        "llmpulse 2.6.0"
     );
 }
 
@@ -1365,6 +1365,37 @@ fn previews_creates_and_deletes_url_segmentations() {
     assert_eq!(body["project_id"], 42);
     assert_eq!(body["strip_www"], false);
     assert_eq!(body["rules"][0]["name"], "Blog");
+    handle.join().unwrap();
+
+    // Preview with --suggest-unmatched true works even without rules/dsl
+    let (base_url, receiver, handle) = mock_server(
+        200,
+        r#"{"valid":true,"segments":[],"suggested_additions":[{"action":"new_rule"}]}"#,
+    );
+    let output = run(
+        &base_url,
+        &[
+            "url-segmentations",
+            "preview",
+            "--project-id",
+            "42",
+            "--suggest-unmatched",
+            "true",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let req = receiver.recv().unwrap();
+    assert_eq!(req.method, "POST");
+    assert_eq!(req.path, "/api/v1/url_segmentations/preview");
+    let body: serde_json::Value = serde_json::from_str(&req.body).unwrap();
+    assert_eq!(body["project_id"], 42);
+    assert_eq!(body["suggest_unmatched"], true);
+    assert!(body.get("rules").is_none());
+    assert!(body.get("dsl_source").is_none());
     handle.join().unwrap();
 
     // Deleting without --yes fails cleanly without a terminal

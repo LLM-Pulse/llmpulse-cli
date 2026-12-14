@@ -2174,6 +2174,9 @@ pub struct UrlSegmentationPreviewArgs {
     pub strip_www: Option<bool>,
     #[arg(long)]
     pub other_label: Option<String>,
+    /// Ask AI for additive rule suggestions covering unmatched URLs.
+    #[arg(long)]
+    pub suggest_unmatched: Option<bool>,
 }
 
 #[derive(Clone, Debug, Args)]

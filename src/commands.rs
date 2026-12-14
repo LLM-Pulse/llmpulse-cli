@@ -2014,6 +2014,7 @@ async fn run_url_segmentations(
                 "rules": rules,
                 "strip_www": args.strip_www,
                 "other_label": args.other_label,
+                "suggest_unmatched": args.suggest_unmatched,
             }));
             print_response(
                 client.post("/url_segmentations/preview", body).await?,
