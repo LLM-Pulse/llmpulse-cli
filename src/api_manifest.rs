@@ -8,6 +8,13 @@ pub const SUPPORTED_REST_OPERATIONS: &[(&str, &str)] = &[
     ("GET", "/metrics/top_sources"),
     ("GET", "/metrics/locations"),
     ("GET", "/metrics/agent_traffic"),
+    ("GET", "/agent_traffic/urls"),
+    ("GET", "/agent_traffic/segments"),
+    ("GET", "/url_segmentations"),
+    ("POST", "/url_segmentations/preview"),
+    ("POST", "/url_segmentations"),
+    ("PATCH", "/url_segmentations/{id}"),
+    ("DELETE", "/url_segmentations/{id}"),
     ("GET", "/metrics/ai_traffic"),
     ("GET", "/web_analytics/schema"),
     ("POST", "/web_analytics/query"),
@@ -179,6 +186,11 @@ pub const SUPPORTED_REST_OPERATIONS: &[(&str, &str)] = &[
     ("POST", "/webhooks"),
     ("DELETE", "/webhooks/{id}"),
     ("GET", "/webhooks/sample/{event_type}"),
+    ("GET", "/on_demand/credits"),
+    ("GET", "/on_demand/batches"),
+    ("POST", "/on_demand/batches"),
+    ("GET", "/on_demand/batches/{id}"),
+    ("GET", "/on_demand/batches/{id}/results"),
 ];
 
 #[cfg(test)]

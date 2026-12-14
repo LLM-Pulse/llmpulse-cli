@@ -151,6 +151,16 @@ pub enum Command {
         #[command(subcommand)]
         command: UrlListsCommand,
     },
+    /// Inspect per-URL and segmented AI bot and search crawler traffic.
+    AgentTraffic {
+        #[command(subcommand)]
+        command: AgentTrafficCommand,
+    },
+    /// List, preview, create, update, and delete Shared URL Segmentation dimensions.
+    UrlSegmentations {
+        #[command(subcommand)]
+        command: UrlSegmentationsCommand,
+    },
     /// List team members and pending invitations, invite by email, revoke an invitation or remove a member.
     Team {
         #[command(subcommand)]
@@ -185,6 +195,11 @@ pub enum Command {
     Webhooks {
         #[command(subcommand)]
         command: WebhooksCommand,
+    },
+    /// Enterprise On-Demand API credit balance and batch prompt execution.
+    OnDemand {
+        #[command(subcommand)]
+        command: OnDemandCommand,
     },
     /// Show plan, quota usage, and rate limits for the account.
     Account,
@@ -1955,6 +1970,63 @@ pub enum WebhooksCommand {
     },
 }
 
+#[derive(Debug, Subcommand)]
+pub enum OnDemandCommand {
+    /// Show the account's current-month On-Demand credit balance and model catalog.
+    Credits,
+    /// List On-Demand API batches, newest first.
+    List {
+        #[arg(long)]
+        status: Option<String>,
+    },
+    /// Create a new On-Demand API execution batch.
+    Create(OnDemandCreateArgs),
+    /// Get status and credit accounting for one On-Demand batch.
+    Get { id: u64 },
+    /// Get paginated results for one On-Demand batch.
+    Results {
+        id: u64,
+        #[arg(long)]
+        model: Option<String>,
+        #[arg(long)]
+        status: Option<String>,
+    },
+}
+
+#[derive(Debug, Args)]
+pub struct OnDemandCreateArgs {
+    /// Prompt text to execute (repeat for multiple prompts).
+    #[arg(long = "prompt", required = true)]
+    pub prompts: Vec<String>,
+    /// AI models to run (comma-separated or repeated).
+    #[arg(long = "model", value_delimiter = ',', required = true)]
+    pub models: Vec<String>,
+    /// Independent executions per prompt and model (1-10).
+    #[arg(long)]
+    pub runs: Option<u32>,
+    /// 2-letter ISO country code (default US).
+    #[arg(long)]
+    pub country_code: Option<String>,
+    /// ISO language code (default en).
+    #[arg(long)]
+    pub language_code: Option<String>,
+    /// Saved tracking location ID belonging to project_id.
+    #[arg(long)]
+    pub location_id: Option<u64>,
+    /// Stateless brand name for mention detection.
+    #[arg(long)]
+    pub brand: Option<String>,
+    /// Stateless competitor names (comma-separated or repeated).
+    #[arg(long = "competitor", value_delimiter = ',')]
+    pub competitors: Vec<String>,
+    /// Optional public HTTPS webhook URL notified when the batch finishes.
+    #[arg(long)]
+    pub webhook_url: Option<String>,
+    /// Optional idempotency key to deduplicate retries.
+    #[arg(long)]
+    pub idempotency_key: Option<String>,
+}
+
 #[derive(Debug, Args)]
 pub struct StatusArgs {
     #[arg(long, default_value_t = 7)]
@@ -2018,4 +2090,123 @@ pub struct ApiArgs {
     pub query: Vec<String>,
     #[arg(long, help = "JSON request body")]
     pub body: Option<String>,
+}
+
+#[derive(Clone, Debug, Subcommand)]
+pub enum AgentTrafficCommand {
+    /// List per-URL AI bot and search crawler traffic (aggregated or by_day).
+    Urls(AgentTrafficUrlsArgs),
+    /// Summarize AI bot and search crawler traffic by Shared URL Segmentation.
+    Segments(AgentTrafficSegmentsArgs),
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct AgentTrafficFilterArgs {
+    #[command(flatten)]
+    pub dates: DateArgs,
+    #[arg(long)]
+    pub bot: Option<String>,
+    #[arg(long)]
+    pub company: Option<String>,
+    #[arg(long)]
+    pub host: Option<String>,
+    #[arg(long)]
+    pub path: Option<String>,
+    #[arg(long, value_parser = ["contains", "exact"])]
+    pub path_match: Option<String>,
+    #[arg(long, value_parser = ["2xx", "3xx", "4xx", "5xx"])]
+    pub status: Option<String>,
+    #[arg(long)]
+    pub dimension: Option<String>,
+    #[arg(long)]
+    pub verified_only: bool,
+    #[arg(long)]
+    pub active_pages_only: bool,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct AgentTrafficUrlsArgs {
+    #[command(flatten)]
+    pub filters: AgentTrafficFilterArgs,
+    #[arg(long, value_parser = ["aggregated", "by_day"])]
+    pub view: Option<String>,
+    #[arg(long)]
+    pub segment: Option<String>,
+    #[arg(long, value_parser = ["requests", "errors", "bytes", "avg_ttfb_ms", "last_seen", "first_seen", "day"])]
+    pub sort: Option<String>,
+    #[arg(long, value_parser = ["asc", "desc"])]
+    pub sort_dir: Option<String>,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct AgentTrafficSegmentsArgs {
+    #[command(flatten)]
+    pub filters: AgentTrafficFilterArgs,
+}
+
+#[derive(Clone, Debug, Subcommand)]
+pub enum UrlSegmentationsCommand {
+    /// List Shared URL Segmentation dimensions for a project.
+    List,
+    /// Preview candidate URL segmentation rules or Segment Language DSL without saving.
+    Preview(UrlSegmentationPreviewArgs),
+    /// Create a Shared URL Segmentation dimension.
+    Create(UrlSegmentationCreateArgs),
+    /// Update a Shared URL Segmentation dimension.
+    Update(UrlSegmentationUpdateArgs),
+    /// Delete a Shared URL Segmentation dimension.
+    Delete {
+        id: u64,
+        #[arg(long)]
+        yes: bool,
+    },
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct UrlSegmentationPreviewArgs {
+    /// Segment Language DSL source text.
+    #[arg(long)]
+    pub dsl_source: Option<String>,
+    /// Path to a JSON file containing an array of rule objects.
+    #[arg(long)]
+    pub rules_file: Option<String>,
+    #[arg(long)]
+    pub strip_www: Option<bool>,
+    #[arg(long)]
+    pub other_label: Option<String>,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct UrlSegmentationCreateArgs {
+    #[arg(long)]
+    pub name: String,
+    #[arg(long)]
+    pub slug: Option<String>,
+    /// Segment Language DSL source text.
+    #[arg(long)]
+    pub dsl_source: Option<String>,
+    /// Path to a JSON file containing an array of rule objects.
+    #[arg(long)]
+    pub rules_file: Option<String>,
+    #[arg(long)]
+    pub strip_www: Option<bool>,
+    #[arg(long)]
+    pub other_label: Option<String>,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct UrlSegmentationUpdateArgs {
+    pub id: u64,
+    #[arg(long)]
+    pub name: Option<String>,
+    /// Segment Language DSL source text.
+    #[arg(long)]
+    pub dsl_source: Option<String>,
+    /// Path to a JSON file containing an array of rule objects.
+    #[arg(long)]
+    pub rules_file: Option<String>,
+    #[arg(long)]
+    pub strip_www: Option<bool>,
+    #[arg(long)]
+    pub other_label: Option<String>,
 }

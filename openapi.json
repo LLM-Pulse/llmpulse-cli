@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "LLM Pulse API",
-    "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access or fact_check_plan), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.117.0",
+    "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access, fact_check_plan or on_demand_access), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
+    "version": "1.119.0",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -141,6 +141,10 @@
     {
       "name": "Store Integrations",
       "description": "The endpoints behind the LLM Pulse app for Shopify: match a store to its project, push the orders AI assistants referred to the store and read them back, and turn catalog products into buyer prompts to track. They need an API key (Scale plan or above) and are not available to accounts with a white-label portal or an embed, which receive ERR_INTEGRATION_UNAVAILABLE (403)."
+    },
+    {
+      "name": "On-Demand API",
+      "description": "Enterprise credit-based prompt execution across all supported AI models without creating tracked project prompts. Submit 1 to 1,000 items per batch with optional multi-run sampling, geographic location targeting, stateless or project-based mention detection, per-batch or project webhooks, and JSON/flat/CSV result exports. Scale plan or above with an On-Demand credit pack or enterprise entitlement. Not available on white-label portals (403 ERR_INTEGRATION_UNAVAILABLE) or project-scoped API keys (403 ERR_KEY_PROJECT_SCOPED)."
     },
     {
       "name": "Webhooks",
@@ -5726,9 +5730,9 @@
         "tags": [
           "AI & Agent Traffic"
         ],
-        "summary": "AI bot crawler traffic (Scale plan or above, Beta)",
-        "x-llms-description": "AI bot crawler traffic by bot/company over time (Scale plan or above, Beta).",
-        "description": "Aggregated AI bot traffic hitting the project's origin server (GPTBot, PerplexityBot, ClaudeBot, OAI-SearchBot, Google-Extended, etc.). Sourced from Cloudflare or CSV uploads. Requires the Scale plan; lower tiers receive ERR_PLAN_REQUIRED. A range below 1, or a window whose from is later than its to, returns ERR_INVALID_PARAM.",
+        "summary": "AI bot crawler traffic (Scale plan or above)",
+        "x-llms-description": "AI bot and search crawler traffic by bot/company over time (Scale plan or above; Self-Serve: Googlebot + OAI-SearchBot, 14 days; Enterprise: all 47 bots, 180 days).",
+        "description": "Aggregated AI bot and search crawler traffic hitting the project's origin server (Googlebot, OAI-SearchBot, GPTBot, PerplexityBot, ClaudeBot, Google-Extended, etc.). Sourced from Cloudflare, Bunny CDN, log drains, S3/CloudFront, EU R2 Dropzone, or log uploads. Requires the Scale plan or above; lower tiers receive ERR_PLAN_REQUIRED. Self-Serve plans (Scale through Partner++) return Googlebot and OAI-SearchBot over the last 14 days, while Enterprise unlocks all 47 bots and up to 180 days. A range below 1, or a window whose from is later than its to, returns ERR_INVALID_PARAM.",
         "operationId": "getAgentTraffic",
         "x-mcp-tool": "get_agent_traffic",
         "x-plan": "scale",
@@ -5986,11 +5990,11 @@
           "AI & Agent Traffic"
         ],
         "summary": "AI bot catalog (Scale plan or above)",
-        "x-llms-description": "Static catalog of AI bots that Agent Analytics can identify (slug, company, category).",
+        "x-llms-description": "Static catalog of AI bots and search crawlers that Agent Analytics identifies (slug, company, category).",
         "operationId": "listAgentBots",
         "x-mcp-tool": "list_agent_bots",
         "x-plan": "scale",
-        "description": "Static catalog of AI bots that Agent Analytics can identify. Useful for rendering filter UIs that mirror our internal classification (slug, display name, company, category, Cloudflare verified-bot mapping, description). Requires the Scale plan; lower tiers receive ERR_PLAN_REQUIRED. The equivalent MCP tool list_agent_bots is available on the Scale plan or above.",
+        "description": "Static catalog of AI bots and search crawlers that Agent Analytics identifies. Useful for rendering filter UIs that mirror our internal classification (slug, display name, company, category, Cloudflare verified-bot mapping, description). Requires the Scale plan or above; lower tiers receive ERR_PLAN_REQUIRED. The equivalent MCP tool list_agent_bots is available on the Scale plan or above.",
         "parameters": [
           {
             "name": "project_id",
@@ -6018,6 +6022,561 @@
           },
           "403": {
             "$ref": "#/components/responses/PlanRequired"
+          }
+        }
+      }
+    },
+    "/agent_traffic/urls": {
+      "get": {
+        "tags": [
+          "AI & Agent Traffic"
+        ],
+        "summary": "Per-URL AI bot & crawler traffic (Scale plan or above)",
+        "x-llms-description": "Paginated per-URL AI bot and search crawler traffic (requests, 2xx/3xx/4xx/5xx status codes, bytes, TTFB, bots, and URL segments), aggregated or by day (Scale+).",
+        "description": "Paginated per-URL AI bot and search crawler traffic hitting the project's origin server. Returns requests, HTTP status breakdown (2xx/3xx/4xx/5xx and errors), bytes, average TTFB, verified request count, active-page flag, per-bot counts, and matched URL segment. Filter by bot, company, host, path, HTTP status class, URL segmentation dimension/segment, verified crawlers, or active pages; view aggregated (per host+path) or by_day (per day+host+path). Supports output=flat and output=csv. Requires the Scale plan or above (Self-Serve: Googlebot and OAI-SearchBot over the last 14 days; Enterprise: all 47 bots over up to 180 days). Projects with no connected or imported agent traffic source receive ERR_AGENT_TRAFFIC_NOT_CONNECTED (404).",
+        "operationId": "listAgentTrafficUrls",
+        "x-mcp-tool": "get_agent_traffic_urls",
+        "x-plan": "scale",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/Range"
+          },
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "aggregated",
+                "by_day"
+              ],
+              "default": "aggregated"
+            },
+            "description": "Grouping granularity for rows (aggregated per host+path, or by_day per day+host+path)."
+          },
+          {
+            "name": "bot",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by bot slug (e.g. googlebot, oai_searchbot, gptbot, claudebot, perplexitybot)."
+          },
+          {
+            "name": "company",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by bot company (e.g. openai, anthropic, google, perplexity)."
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by exact host (e.g. www.example.com)."
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by URL path (substring match by default; exact match when path_match=exact)."
+          },
+          {
+            "name": "path_match",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "contains",
+                "exact"
+              ],
+              "default": "contains"
+            },
+            "description": "How to match the path filter."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2xx",
+                "3xx",
+                "4xx",
+                "5xx"
+              ]
+            },
+            "description": "Filter to URLs with hits in a specific HTTP status class."
+          },
+          {
+            "name": "dimension",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Shared URL segmentation dimension slug (defaults to the project's primary shared dimension; pass none to disable)."
+          },
+          {
+            "name": "segment",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter to a single segment slug within the active dimension (including __other__)."
+          },
+          {
+            "name": "verified_only",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Restrict to requests verified as authentic crawlers (served by the log analytics engine; returns empty in legacy PostgreSQL fallback)."
+          },
+          {
+            "name": "active_pages_only",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Restrict to Active Pages (crawled URLs that also received search or AI referral traffic; served by the log analytics engine, returns empty in legacy PostgreSQL fallback)."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "requests",
+                "errors",
+                "bytes",
+                "avg_ttfb_ms",
+                "last_seen",
+                "first_seen",
+                "day"
+              ]
+            },
+            "description": "Sort field (default requests for aggregated, day for by_day; day is valid only when view=by_day)."
+          },
+          {
+            "name": "sort_dir",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            },
+            "description": "Sort direction."
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Per-URL agent traffic rows and summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTrafficUrlsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/agent_traffic/segments": {
+      "get": {
+        "tags": [
+          "AI & Agent Traffic"
+        ],
+        "summary": "Segmented AI bot & crawler traffic (Scale plan or above)",
+        "x-llms-description": "AI bot and search crawler traffic broken down by Shared URL Segmentation (requests, unique URLs, errors, bytes, TTFB, shares) (Scale+).",
+        "description": "Aggregated AI bot and search crawler traffic grouped by a project's Shared URL Segmentation dimension. Returns requests, unique URL count, 4xx/5xx errors, bytes, average TTFB, and traffic/URL shares per segment (including __other__). When the project has no shared dimension configured, dimension is null and data is empty. Supports output=flat and output=csv. Requires the Scale plan or above and a connected or imported agent traffic source.",
+        "operationId": "getAgentTrafficSegments",
+        "x-mcp-tool": "get_agent_traffic_segments",
+        "x-plan": "scale",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/Range"
+          },
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          },
+          {
+            "name": "dimension",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Shared URL segmentation dimension slug (defaults to the project's primary shared dimension)."
+          },
+          {
+            "name": "bot",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by bot slug (e.g. googlebot, oai_searchbot, gptbot, claudebot, perplexitybot)."
+          },
+          {
+            "name": "company",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by bot company (e.g. openai, anthropic, google, perplexity)."
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by exact host."
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by URL path (substring match by default; exact match when path_match=exact)."
+          },
+          {
+            "name": "path_match",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "contains",
+                "exact"
+              ],
+              "default": "contains"
+            },
+            "description": "How to match the path filter."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2xx",
+                "3xx",
+                "4xx",
+                "5xx"
+              ]
+            },
+            "description": "Filter to URLs with hits in a specific HTTP status class."
+          },
+          {
+            "name": "verified_only",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Restrict to requests verified as authentic crawlers (served by the log analytics engine; returns empty in legacy PostgreSQL fallback)."
+          },
+          {
+            "name": "active_pages_only",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Restrict to Active Pages (crawled URLs that also received search or AI referral traffic; served by the log analytics engine, returns empty in legacy PostgreSQL fallback)."
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Agent traffic breakdown by URL segment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTrafficSegmentsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/url_segmentations": {
+      "get": {
+        "tags": [
+          "AI & Agent Traffic"
+        ],
+        "summary": "List Shared URL Segmentations (Scale plan or above)",
+        "x-llms-description": "List a project's Shared URL Segmentation dimensions, rules, DSL source, and tier limits (Scale+).",
+        "description": "Lists the Shared URL Segmentation dimensions configured for a project, with their structured rules, Segment Language DSL source, version, rule counts, and account dimension/rule limits. Supports output=flat and output=csv. Requires the Scale plan or above; team members need Project Settings read permission.",
+        "operationId": "listUrlSegmentations",
+        "x-mcp-tool": "list_url_segmentations",
+        "x-plan": "scale",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project URL segmentation dimensions and limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrlSegmentationsListResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "AI & Agent Traffic"
+        ],
+        "summary": "Create a Shared URL Segmentation (Scale plan or above)",
+        "x-llms-description": "Create a Shared URL Segmentation dimension from structured rules or Segment Language DSL (Scale+).",
+        "description": "Creates a Shared URL Segmentation dimension for a project from either structured rules or Segment Language DSL (dsl_source). Self-Serve plans (Scale through Partner++) support 1 dimension with up to 20 rules; Enterprise supports up to 10 dimensions with 50 rules each. Exceeding the dimension cap returns 422 ERR_LIMIT_REACHED. Requires a read_write API key, the Scale plan or above, and Project Settings update permission for team members.",
+        "operationId": "createUrlSegmentation",
+        "x-mcp-tool": "create_url_segmentation",
+        "x-plan": "scale",
+        "x-write": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrlSegmentationCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created URL segmentation dimension",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrlSegmentationMutationResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/InsufficientScope"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/url_segmentations/preview": {
+      "post": {
+        "tags": [
+          "AI & Agent Traffic"
+        ],
+        "summary": "Preview Shared URL Segmentation rules (Scale plan or above)",
+        "x-llms-description": "Read-only live preview of candidate URL segmentation rules or Segment Language DSL against real project URLs (Scale+).",
+        "description": "Evaluates candidate Shared URL Segmentation rules or Segment Language DSL (dsl_source) against real project URLs (up to 50,000 log URLs or owned cited URLs) without saving. Returns per-segment URL and request coverage, sample matched URLs, and top unmatched URLs so rules can be refined before saving. Read-only POST: works with read-only API keys. Requires the Scale plan or above and Project Settings read permission for team members.",
+        "operationId": "previewUrlSegmentation",
+        "x-mcp-tool": "preview_url_segmentation",
+        "x-plan": "scale",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrlSegmentationPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Live segmentation preview results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrlSegmentationPreviewResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/url_segmentations/{id}": {
+      "patch": {
+        "tags": [
+          "AI & Agent Traffic"
+        ],
+        "summary": "Update a Shared URL Segmentation (Scale plan or above)",
+        "x-llms-description": "Update a Shared URL Segmentation dimension's name, options, rules, or Segment Language DSL (Scale+).",
+        "description": "Updates a Shared URL Segmentation dimension's name, strip_www, other_label, and/or rules (or dsl_source). Changing the rules automatically increments the dimension version. Requires a read_write API key, the Scale plan or above, and Project Settings update permission for team members.",
+        "operationId": "updateUrlSegmentation",
+        "x-mcp-tool": "update_url_segmentation",
+        "x-plan": "scale",
+        "x-write": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Dimension ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrlSegmentationUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated URL segmentation dimension",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrlSegmentationMutationResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/InsufficientScope"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "AI & Agent Traffic"
+        ],
+        "summary": "Delete a Shared URL Segmentation (Scale plan or above)",
+        "x-llms-description": "Delete a Shared URL Segmentation dimension and its rules; raw bot logs are kept (Scale+).",
+        "description": "Deletes a Shared URL Segmentation dimension and its rules irreversibly. Underlying bot logs are not affected. Requires a read_write API key, the Scale plan or above, and Project Settings update permission for team members.",
+        "operationId": "deleteUrlSegmentation",
+        "x-mcp-tool": "delete_url_segmentation",
+        "x-plan": "scale",
+        "x-write": true,
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Dimension ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted URL segmentation dimension",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrlSegmentationDeleteResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/InsufficientScope"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -12750,6 +13309,749 @@
         }
       }
     },
+    "/on_demand/credits": {
+      "get": {
+        "tags": [
+          "On-Demand API"
+        ],
+        "summary": "Get On-Demand credit balance and model catalog",
+        "x-llms-description": "Return the account's On-Demand API credit balance (allowance, used, reserved, remaining, overage, soft-cap status), split into credit-pack credits for the current billing period and the monthly allowance, plus all supported AI models with their credit multipliers.",
+        "operationId": "getOnDemandCredits",
+        "x-mcp-tool": "get_on_demand_credits",
+        "x-plan": "on_demand_access",
+        "description": "Returns the account's On-Demand API credit balance (enabled status, allowance, used, reserved, remaining, overage and soft-cap flag) together with the full catalog of supported AI models and their credit multipliers (1x core, 2x commerce, 4x premium). Credits come from two sources, and the totals add both. Credit-pack credits belong to the current billing period of the pack subscription (`pack_period_start` to `pack_period_end`, one month at a time for a yearly pack). A pack bought partway through a period gets the share of the period left. Credits agreed with sales (`monthly_allowance`) renew every calendar month (`month`, `resets_at`). New batches use pack credits first. Requires the Scale plan or above and an account-wide API key; not available on white-label portals.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "enabled",
+                    "unlimited",
+                    "soft_cap_enabled",
+                    "month",
+                    "resets_at",
+                    "allowance",
+                    "used",
+                    "reserved",
+                    "remaining",
+                    "overage",
+                    "monthly_allowance",
+                    "pack_allowance",
+                    "pack_used",
+                    "pack_reserved",
+                    "pack_period_start",
+                    "pack_period_end",
+                    "models",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "unlimited": {
+                      "type": "boolean"
+                    },
+                    "soft_cap_enabled": {
+                      "type": "boolean"
+                    },
+                    "month": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "resets_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "allowance": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "used": {
+                      "type": "integer"
+                    },
+                    "reserved": {
+                      "type": "integer"
+                    },
+                    "remaining": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "overage": {
+                      "type": "integer",
+                      "description": "Credits reserved past the allowance under a soft cap in this calendar month."
+                    },
+                    "monthly_allowance": {
+                      "type": "integer",
+                      "nullable": true,
+                      "description": "Credits agreed with sales for this calendar month, renewed at resets_at. Null when unlimited."
+                    },
+                    "pack_allowance": {
+                      "type": "integer",
+                      "description": "Credit-pack credits for the current pack period, prorated when the pack was bought partway through it. 0 outside a paid pack period."
+                    },
+                    "pack_used": {
+                      "type": "integer"
+                    },
+                    "pack_reserved": {
+                      "type": "integer"
+                    },
+                    "pack_period_start": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "pack_period_end": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true,
+                      "description": "When the pack credits of this period end. The next period's credits are granted once its renewal is paid."
+                    },
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "label",
+                          "tier",
+                          "credits",
+                          "max_prompt_length"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "chatgpt",
+                              "perplexity",
+                              "ai_mode",
+                              "ai_overview",
+                              "gemini",
+                              "copilot",
+                              "amazon_rufus",
+                              "claude",
+                              "grok",
+                              "deepseek",
+                              "naver_ai",
+                              "baidu_ai",
+                              "meta_ai",
+                              "naver_ai_tab",
+                              "qwen",
+                              "doubao",
+                              "bing_ai_mode",
+                              "bing_ai_overview",
+                              "baidu_wenxin",
+                              "walmart_sparky"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "tier": {
+                            "type": "string",
+                            "enum": [
+                              "core",
+                              "commerce",
+                              "premium"
+                            ]
+                          },
+                          "credits": {
+                            "type": "integer"
+                          },
+                          "max_prompt_length": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          }
+        }
+      }
+    },
+    "/on_demand/batches": {
+      "get": {
+        "tags": [
+          "On-Demand API"
+        ],
+        "summary": "List On-Demand batches",
+        "x-llms-description": "List the account's On-Demand API batches newest first, with optional status and project_id filters and optional flat or CSV output.",
+        "operationId": "listOnDemandBatches",
+        "x-mcp-tool": "list_on_demand_batches",
+        "x-plan": "on_demand_access",
+        "description": "Lists the account's On-Demand API batches newest first, with status, progress counts, reserved/charged/refunded credits, and timestamps. Supports `output=flat` and `output=csv`. Requires the Scale plan or above and an account-wide API key; not available on white-label portals.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "completed",
+                "partial",
+                "failed",
+                "expired"
+              ]
+            },
+            "description": "Filter by batch status."
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Filter batches linked to this project ID."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Max 100 (default 20)."
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "page",
+                    "per_page",
+                    "total",
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OnDemandBatch"
+                      }
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "On-Demand API"
+        ],
+        "summary": "Create an On-Demand batch",
+        "x-llms-description": "Submit 1 to 1,000 On-Demand prompt executions across any supported AI models; atomically reserves monthly credits and dispatches asynchronously.",
+        "operationId": "createOnDemandBatch",
+        "x-mcp-tool": "create_on_demand_batch",
+        "x-plan": "on_demand_access",
+        "x-write": true,
+        "description": "Submits a batch of 1 to 1,000 prompt executions (`prompts × models × runs`) across any supported AI models without creating tracked project prompts. Atomically reserves monthly On-Demand credits, dispatches items asynchronously, refunds failed or unanswered items automatically, and notifies an optional `webhook_url` and any project `on_demand_batch.completed` webhook subscriptions upon completion. The `webhook_url` callback is a POST with the `{event, occurred_at, project_id, batch_id, data}` body and the `X-LLMPulse-Event`, `X-LLMPulse-Delivery` and `X-LLMPulse-Signature` headers; verify the signature with the `webhook_secret` returned by this call. A callback that does not answer 2xx is retried up to 5 times. Supply an `Idempotency-Key` header (or `idempotency_key` body field) to safely deduplicate retries; a replay returns `200 OK` with `replayed=true`. Requires a `read_write` account-wide API key, Scale plan or above, and an active On-Demand credit allowance.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional idempotency key (1-128 chars) to deduplicate retried submissions safely."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "prompts",
+                  "models"
+                ],
+                "properties": {
+                  "prompts": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Non-empty array of prompt strings to execute."
+                  },
+                  "models": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "chatgpt",
+                        "perplexity",
+                        "ai_mode",
+                        "ai_overview",
+                        "gemini",
+                        "copilot",
+                        "amazon_rufus",
+                        "claude",
+                        "grok",
+                        "deepseek",
+                        "naver_ai",
+                        "baidu_ai",
+                        "meta_ai",
+                        "naver_ai_tab",
+                        "qwen",
+                        "doubao",
+                        "bing_ai_mode",
+                        "bing_ai_overview",
+                        "baidu_wenxin",
+                        "walmart_sparky"
+                      ]
+                    },
+                    "description": "Non-empty array of AI models to execute for each prompt."
+                  },
+                  "runs": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "description": "Independent executions per prompt and model (1 to 10, default 1)."
+                  },
+                  "country_code": {
+                    "type": "string",
+                    "description": "2-letter ISO country code (default US)."
+                  },
+                  "language_code": {
+                    "type": "string",
+                    "description": "ISO language code (default en)."
+                  },
+                  "project_id": {
+                    "type": "integer",
+                    "description": "Optional project ID to run brand and competitor mention detection against the project's configured matchers."
+                  },
+                  "location_id": {
+                    "type": "integer",
+                    "description": "Optional saved tracking location ID belonging to project_id."
+                  },
+                  "location": {
+                    "type": "object",
+                    "description": "Optional inline geographic location (city, district, region, country_code, latitude, longitude, radius_m, kind, timezone, label). Only models that answer from a location accept one (ChatGPT, Google AI Mode, Google AI Overviews, Gemini, Grok and Claude); any other model in the batch is refused with `ERR_INVALID_PARAM` (reason `location_unsupported_model`).",
+                    "properties": {
+                      "city": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "district": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "region": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "country_code": {
+                        "type": "string"
+                      },
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      },
+                      "radius_m": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "description": "One of `city` (default), `neighborhood` or `point`."
+                      },
+                      "timezone": {
+                        "type": "string",
+                        "description": "IANA time zone, e.g. `Europe/Madrid`.",
+                        "maxLength": 64
+                      },
+                      "label": {
+                        "type": "string",
+                        "maxLength": 80
+                      }
+                    }
+                  },
+                  "brand": {
+                    "type": "object",
+                    "description": "Optional stateless brand configuration for mention matching (REST also accepts a plain brand name string). Cannot be combined with project_id.",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "domains": {
+                        "type": "array",
+                        "maxItems": 10,
+                        "description": "Domains whose citations count as the brand's. Each covers its whole registrable domain, subdomains included (`blog.acme.com` counts citations of `acme.com` and `shop.acme.com` too), as a tracked project does by default.",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 253
+                        }
+                      },
+                      "aliases": {
+                        "type": "array",
+                        "maxItems": 10,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 100
+                        }
+                      }
+                    }
+                  },
+                  "competitors": {
+                    "type": "array",
+                    "description": "Optional stateless list of up to 25 competitors for mention matching (REST also accepts plain strings). Cannot be combined with project_id.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "domains": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "description": "Domains whose citations count as this competitor's, matched like the brand's `domains`.",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 253
+                          }
+                        },
+                        "aliases": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "webhook_url": {
+                    "type": "string",
+                    "description": "Optional public HTTPS URL notified when the batch finishes, signed with the `webhook_secret` returned by this call."
+                  },
+                  "metadata": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Optional custom JSON object echoed back on batch reads and webhooks (max 8 KB)."
+                  },
+                  "idempotency_key": {
+                    "type": "string",
+                    "description": "Optional idempotency key if not passed in the Idempotency-Key header."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted and queued for execution",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnDemandBatchCreated"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Idempotent replay of an existing batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnDemandBatchCreated"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/InsufficientScope"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/on_demand/batches/{id}": {
+      "get": {
+        "tags": [
+          "On-Demand API"
+        ],
+        "summary": "Get an On-Demand batch",
+        "x-llms-description": "Get current status, progress counts, credit accounting, metadata, and timestamps for one On-Demand batch.",
+        "operationId": "getOnDemandBatch",
+        "x-mcp-tool": "get_on_demand_batch",
+        "x-plan": "on_demand_access",
+        "description": "Returns the current status, item progress counts, credit accounting (reserved, charged, refunded), metadata, and timestamps of one On-Demand batch. Requires the Scale plan or above and an account-wide API key; not available on white-label portals.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/OnDemandBatch"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "request_id"
+                      ],
+                      "properties": {
+                        "request_id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/on_demand/batches/{id}/results": {
+      "get": {
+        "tags": [
+          "On-Demand API"
+        ],
+        "summary": "Get On-Demand batch results",
+        "x-llms-description": "Return paginated item-level results for one On-Demand batch (raw AI responses, citations, fan-out queries, shopping products, local businesses, ads, and optional mention analysis), with optional model/status filters and flat or CSV output.",
+        "operationId": "getOnDemandBatchResults",
+        "x-mcp-tool": "get_on_demand_batch_results",
+        "x-plan": "on_demand_access",
+        "description": "Returns paginated item-level results for one On-Demand batch, including raw AI answers, cited URLs, query fan-outs, shopping products, local businesses, ads, optional brand/competitor mention analysis, and per-item credit settlement state. Supports `output=flat` and `output=csv`. Requires the Scale plan or above and an account-wide API key; not available on white-label portals.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "chatgpt",
+                "perplexity",
+                "ai_mode",
+                "ai_overview",
+                "gemini",
+                "copilot",
+                "amazon_rufus",
+                "claude",
+                "grok",
+                "deepseek",
+                "naver_ai",
+                "baidu_ai",
+                "meta_ai",
+                "naver_ai_tab",
+                "qwen",
+                "doubao",
+                "bing_ai_mode",
+                "bing_ai_overview",
+                "baidu_wenxin",
+                "walmart_sparky"
+              ]
+            },
+            "description": "Filter results to one AI model."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "submitted",
+                "completed",
+                "failed",
+                "no_result"
+              ]
+            },
+            "description": "Filter results by item execution status."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Max 100 (default 50)."
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "batch_id",
+                    "batch_status",
+                    "page",
+                    "per_page",
+                    "total",
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "batch_id": {
+                      "type": "integer"
+                    },
+                    "batch_status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "completed",
+                        "partial",
+                        "failed",
+                        "expired"
+                      ]
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OnDemandItem"
+                      }
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
     "/webhooks": {
       "get": {
         "tags": [
@@ -12829,7 +14131,8 @@
                               "intelligence_task.updated",
                               "geo_audit_run.completed",
                               "geo_audit_alert.triggered",
-                              "tracking_run.completed"
+                              "tracking_run.completed",
+                              "on_demand_batch.completed"
                             ]
                           },
                           "target_url": {
@@ -12879,12 +14182,12 @@
           "Webhooks"
         ],
         "summary": "Create a webhook subscription",
-        "x-llms-description": "Subscribe a public HTTPS URL to a project event (new brand or competitor mention, citation, execution, negative sentiment, completed recommendations report or GEO Writer task, GEO Writer edit, GEO audit run or alert, finished tracking run); deliveries are HMAC-signed. Scale plan or above.",
+        "x-llms-description": "Subscribe a public HTTPS URL to a project event (new brand or competitor mention, citation, execution, negative sentiment, completed recommendations report or GEO Writer task, GEO Writer edit, GEO audit run or alert, finished tracking run, finished On-Demand API batch linked to the project); deliveries are HMAC-signed. Scale plan or above.",
         "operationId": "createWebhook",
         "x-mcp-tool": "create_webhook_subscription",
         "x-plan": "scale",
         "x-write": true,
-        "description": "Subscribes a public HTTPS URL to a project event. LLM Pulse POSTs a JSON envelope (`event`, `occurred_at`, `project_id`, `subscription_id`, `data`) to the URL every time the event occurs, signed via the `X-LLMPulse-Signature` header (HMAC-SHA256 of the raw body computed with the subscription secret). Failed deliveries receive up to 5 attempts in total, including the first, with backoff; subscriptions auto-disable after 20 consecutive failed deliveries. While the account is below the Scale plan its subscriptions are kept but deliver nothing: no failed delivery is counted, none is disabled, and deliveries resume once the account is back on Scale or above, without resending the events from that period. Each delivery also checks that the API key that created the subscription still covers its project: an API key limited to some projects that loses the project stops the subscription for good. Idempotent for the same project + event + URL: re-posting returns the existing subscription, unless the API key that created it was revoked or expired, the OAuth connection that created it was revoked, or that API key no longer covers the project; then it is replaced by a new subscription with a new secret. The response carries `secret` when it creates the subscription, and on a re-post only for the API key or OAuth connection that created it: any other credential gets the subscription without `secret`. Requires a `read_write` scope API key and the Scale plan or above.",
+        "description": "Subscribes a public HTTPS URL to a project event. LLM Pulse POSTs a JSON envelope (`event`, `occurred_at`, `project_id`, `subscription_id`, `data`) to the URL every time the event occurs, signed via the `X-LLMPulse-Signature` header (HMAC-SHA256 of the raw body computed with the subscription secret). Failed deliveries receive up to 5 attempts in total, including the first, with backoff; subscriptions auto-disable after 20 consecutive failed deliveries. While the account is below the Scale plan its subscriptions are kept but deliver nothing: no failed delivery is counted, none is disabled, and deliveries resume once the account is back on Scale or above, without resending the events from that period. Each delivery also checks that the API key that created the subscription still covers its project: an API key limited to some projects that loses the project stops the subscription for good. Idempotent for the same project + event + URL: re-posting returns the existing subscription, unless the API key that created it was revoked or expired, the OAuth connection that created it was revoked, or that API key no longer covers the project; then it is replaced by a new subscription with a new secret. The response carries `secret` when it creates the subscription, and on a re-post only for the API key or OAuth connection that created it: any other credential gets the subscription without `secret`. An `on_demand_batch.completed` subscription also needs access to the On-Demand API: the account's On-Demand add-on (ERR_PLAN_REQUIRED), for a team member its On-Demand API permission (ERR_INSUFFICIENT_PERMISSION), and an account-wide API key (ERR_KEY_PROJECT_SCOPED), each a 403; an existing one delivers nothing while that access is missing. Requires a `read_write` scope API key and the Scale plan or above.",
         "responses": {
           "201": {
             "description": "Created, or the existing subscription on a re-post. The signing secret is only returned by this endpoint, and on a re-post only to the credential that created the subscription.",
@@ -12912,7 +14215,8 @@
                         "intelligence_task.updated",
                         "geo_audit_run.completed",
                         "geo_audit_alert.triggered",
-                        "tracking_run.completed"
+                        "tracking_run.completed",
+                        "on_demand_batch.completed"
                       ]
                     },
                     "target_url": {
@@ -12987,7 +14291,8 @@
                       "intelligence_task.updated",
                       "geo_audit_run.completed",
                       "geo_audit_alert.triggered",
-                      "tracking_run.completed"
+                      "tracking_run.completed",
+                      "on_demand_batch.completed"
                     ]
                   },
                   "target_url": {
@@ -13085,7 +14390,8 @@
                 "intelligence_task.updated",
                 "geo_audit_run.completed",
                 "geo_audit_alert.triggered",
-                "tracking_run.completed"
+                "tracking_run.completed",
+                "on_demand_batch.completed"
               ]
             }
           },
@@ -18769,6 +20075,733 @@
             "type": "string"
           },
           "description": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentTrafficTotals": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "avg_ttfb_ms": {
+            "type": "integer",
+            "nullable": true
+          },
+          "verified_requests": {
+            "type": "integer"
+          }
+        }
+      },
+      "AgentTrafficUrlBotCount": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "integer"
+          }
+        }
+      },
+      "AgentTrafficUrlRow": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "nullable": true
+          },
+          "path": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "segment": {
+            "type": "string",
+            "nullable": true
+          },
+          "segment_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "status_2xx": {
+            "type": "integer"
+          },
+          "status_3xx": {
+            "type": "integer"
+          },
+          "status_4xx": {
+            "type": "integer"
+          },
+          "status_5xx": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "integer"
+          },
+          "first_seen": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "avg_ttfb_ms": {
+            "type": "integer",
+            "nullable": true
+          },
+          "verified_requests": {
+            "type": "integer"
+          },
+          "active_page": {
+            "type": "boolean"
+          },
+          "bots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentTrafficUrlBotCount"
+            }
+          }
+        }
+      },
+      "AgentTrafficUrlsFacets": {
+        "type": "object",
+        "properties": {
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "companies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AgentTrafficUrlsResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "aggregated",
+              "by_day"
+            ]
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "self_serve",
+              "grandfathered",
+              "enterprise"
+            ]
+          },
+          "clamped": {
+            "type": "boolean"
+          },
+          "dimension": {
+            "type": "string",
+            "nullable": true
+          },
+          "segment": {
+            "type": "string",
+            "nullable": true
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "requests",
+              "errors",
+              "bytes",
+              "avg_ttfb_ms",
+              "last_seen",
+              "first_seen",
+              "day"
+            ]
+          },
+          "sort_dir": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "page": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "unique_url_count": {
+            "type": "integer"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AgentTrafficTotals"
+          },
+          "facets": {
+            "$ref": "#/components/schemas/AgentTrafficUrlsFacets"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentTrafficUrlRow"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentTrafficSegmentsDimension": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "rule_count": {
+            "type": "integer"
+          }
+        }
+      },
+      "AgentTrafficSegmentSummary": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "is_other": {
+            "type": "boolean"
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "unique_urls": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "avg_ttfb_ms": {
+            "type": "integer",
+            "nullable": true
+          },
+          "share_pct": {
+            "type": "number"
+          },
+          "url_share_pct": {
+            "type": "number"
+          }
+        }
+      },
+      "AgentTrafficSegmentsResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "self_serve",
+              "grandfathered",
+              "enterprise"
+            ]
+          },
+          "clamped": {
+            "type": "boolean"
+          },
+          "dimension": {
+            "$ref": "#/components/schemas/AgentTrafficSegmentsDimension"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AgentTrafficTotals"
+          },
+          "unique_url_count": {
+            "type": "integer"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentTrafficSegmentSummary"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "UrlSegmentationCondition": {
+        "type": "object",
+        "required": [
+          "field",
+          "op",
+          "value"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "path",
+              "host",
+              "query",
+              "url",
+              "ext",
+              "depth"
+            ]
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "equals",
+              "not_equals",
+              "starts_with",
+              "not_starts_with",
+              "ends_with",
+              "not_ends_with",
+              "contains",
+              "not_contains",
+              "regex",
+              "not_regex",
+              "gt",
+              "gte",
+              "lt",
+              "lte"
+            ]
+          },
+          "value": {
+            "description": "String literal/regex pattern, or non-negative integer when field is depth. Deliberately untyped so generated clients accept either shape."
+          }
+        }
+      },
+      "UrlSegmentationRule": {
+        "type": "object",
+        "required": [
+          "name",
+          "clauses"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "clauses": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/UrlSegmentationCondition"
+              }
+            }
+          }
+        }
+      },
+      "UrlSegmentationDimension": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "crawl_only"
+            ]
+          },
+          "strip_www": {
+            "type": "boolean"
+          },
+          "other_label": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UrlSegmentationRule"
+            }
+          },
+          "dsl_source": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "rule_count": {
+            "type": "integer"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "UrlSegmentationLimits": {
+        "type": "object",
+        "properties": {
+          "max_dimensions": {
+            "type": "integer"
+          },
+          "max_rules": {
+            "type": "integer"
+          },
+          "used_dimensions": {
+            "type": "integer"
+          },
+          "remaining_dimensions": {
+            "type": "integer"
+          },
+          "multiple_dimensions_allowed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UrlSegmentationsListResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/UrlSegmentationLimits"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UrlSegmentationDimension"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "UrlSegmentationSampleUrl": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "nullable": true
+          },
+          "path": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "integer"
+          }
+        }
+      },
+      "UrlSegmentationPreviewSegment": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "is_other": {
+            "type": "boolean"
+          },
+          "url_count": {
+            "type": "integer"
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "url_share_pct": {
+            "type": "number"
+          },
+          "request_share_pct": {
+            "type": "number"
+          },
+          "sample_urls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UrlSegmentationSampleUrl"
+            }
+          }
+        }
+      },
+      "UrlSegmentationPreviewRequest": {
+        "type": "object",
+        "required": [
+          "project_id"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UrlSegmentationRule"
+            }
+          },
+          "dsl_source": {
+            "type": "string"
+          },
+          "strip_www": {
+            "type": "boolean",
+            "default": true
+          },
+          "other_label": {
+            "type": "string"
+          }
+        }
+      },
+      "UrlSegmentationPreviewResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "total_urls": {
+            "type": "integer"
+          },
+          "total_requests": {
+            "type": "integer"
+          },
+          "matched_urls": {
+            "type": "integer"
+          },
+          "matched_requests": {
+            "type": "integer"
+          },
+          "coverage_urls_pct": {
+            "type": "number"
+          },
+          "coverage_requests_pct": {
+            "type": "number"
+          },
+          "sample_source": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "query_stripped_warning": {
+            "type": "boolean"
+          },
+          "duration_ms": {
+            "type": "number"
+          },
+          "dsl_source": {
+            "type": "string"
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UrlSegmentationPreviewSegment"
+            }
+          },
+          "unmatched_urls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UrlSegmentationSampleUrl"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "UrlSegmentationCreateRequest": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "name"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "strip_www": {
+            "type": "boolean",
+            "default": true
+          },
+          "other_label": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UrlSegmentationRule"
+            }
+          },
+          "dsl_source": {
+            "type": "string"
+          }
+        }
+      },
+      "UrlSegmentationUpdateRequest": {
+        "type": "object",
+        "required": [
+          "project_id"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "strip_www": {
+            "type": "boolean"
+          },
+          "other_label": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UrlSegmentationRule"
+            }
+          },
+          "dsl_source": {
+            "type": "string"
+          }
+        }
+      },
+      "UrlSegmentationMutationResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "dimension": {
+            "$ref": "#/components/schemas/UrlSegmentationDimension"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "UrlSegmentationDeleteResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "request_id": {
             "type": "string"
           }
         }
@@ -29875,7 +31908,7 @@
             "type": "object",
             "nullable": true,
             "additionalProperties": true,
-            "description": "Shaped by kind. timeseries: series [{ name, color, points [{ date, value }] }]. donut: slices [{ name, value, color }]. bar: bars [{ label, value, color }]. kpi_grid: values and changes (null unless the report compares with the previous period); performance_kpis values hold responses, weighted_visibility, citation_rate, avg_mention_position, top_1_mention_rate and top_3_mention_rate. table: rows, one object per row; the monthly_breakdown widget has one row per calendar month of the window with month, from, to, partial (a month the window cuts), responses, mentions, visibility, weighted_visibility, sov_share, citations, citation_rate, avg_mention_position, top_1_mention_rate and top_3_mention_rate. top_1_mention_rate and top_3_mention_rate are the percentage of answers to non-brand prompts that name the brand first, or among the first three brands, and null when the window holds no such answer. Null when the widget is not available."
+            "description": "Shaped by kind. timeseries: series [{ name, color, points [{ date, value }] }]. donut: slices [{ name, value, color }]. bar: bars [{ label, value, color }]. kpi_grid: values and changes (null unless the report compares with the previous period); performance_kpis values hold responses, weighted_visibility, citation_rate, avg_mention_position, top_1_mention_rate and top_3_mention_rate. table: rows, one object per row; the monthly_breakdown widget has one row per calendar month of the window with month, from, to, partial (a month the window cuts), responses, mentions, visibility, weighted_visibility, sov_share, citations, citation_rate, avg_mention_position, top_1_mention_rate and top_3_mention_rate. top_1_mention_rate and top_3_mention_rate are the percentage of answers to non-brand prompts that name the brand before any other tracked brand (the project and its competitors), or among the first three tracked brands, and null when the window holds no such answer. Null when the widget is not available."
           }
         }
       },
@@ -32215,6 +34248,319 @@
           "app_url": {
             "type": "string",
             "description": "The fact sheet's results in the app"
+          }
+        }
+      },
+      "OnDemandBatch": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "project_id",
+          "models",
+          "runs",
+          "country_code",
+          "language_code",
+          "items_count",
+          "completed_count",
+          "failed_count",
+          "pending_count",
+          "progress_percent",
+          "credits_reserved",
+          "credits_charged",
+          "credits_refunded",
+          "credit_month",
+          "metadata",
+          "webhook_url",
+          "expires_at",
+          "completed_at",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "partial",
+              "failed",
+              "expired"
+            ]
+          },
+          "project_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "chatgpt",
+                "perplexity",
+                "ai_mode",
+                "ai_overview",
+                "gemini",
+                "copilot",
+                "amazon_rufus",
+                "claude",
+                "grok",
+                "deepseek",
+                "naver_ai",
+                "baidu_ai",
+                "meta_ai",
+                "naver_ai_tab",
+                "qwen",
+                "doubao",
+                "bing_ai_mode",
+                "bing_ai_overview",
+                "baidu_wenxin",
+                "walmart_sparky"
+              ]
+            }
+          },
+          "runs": {
+            "type": "integer"
+          },
+          "country_code": {
+            "type": "string"
+          },
+          "language_code": {
+            "type": "string"
+          },
+          "items_count": {
+            "type": "integer"
+          },
+          "completed_count": {
+            "type": "integer"
+          },
+          "failed_count": {
+            "type": "integer"
+          },
+          "pending_count": {
+            "type": "integer"
+          },
+          "progress_percent": {
+            "type": "integer"
+          },
+          "credits_reserved": {
+            "type": "integer"
+          },
+          "credits_charged": {
+            "type": "integer"
+          },
+          "credits_refunded": {
+            "type": "integer"
+          },
+          "credit_month": {
+            "type": "string",
+            "format": "date"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "webhook_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "OnDemandBatchCreated": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OnDemandBatch"
+          },
+          {
+            "type": "object",
+            "required": [
+              "replayed",
+              "webhook_secret",
+              "request_id"
+            ],
+            "properties": {
+              "replayed": {
+                "type": "boolean"
+              },
+              "webhook_secret": {
+                "type": "string",
+                "nullable": true,
+                "description": "Secret that signs the `webhook_url` callback of this batch (`X-LLMPulse-Signature` is `sha256=` plus the hex HMAC-SHA256 of the raw request body with this secret). Returned only by this call; `null` without `webhook_url`."
+              },
+              "request_id": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "OnDemandItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "batch_id",
+          "prompt_index",
+          "run_index",
+          "prompt",
+          "model",
+          "country_code",
+          "language_code",
+          "status",
+          "credits_cost",
+          "credit_state",
+          "raw_response",
+          "citations",
+          "fan_out_queries",
+          "shopping_products",
+          "local_businesses",
+          "ads",
+          "mentions",
+          "error_code",
+          "duration",
+          "executed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "batch_id": {
+            "type": "integer"
+          },
+          "prompt_index": {
+            "type": "integer"
+          },
+          "run_index": {
+            "type": "integer"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "chatgpt",
+              "perplexity",
+              "ai_mode",
+              "ai_overview",
+              "gemini",
+              "copilot",
+              "amazon_rufus",
+              "claude",
+              "grok",
+              "deepseek",
+              "naver_ai",
+              "baidu_ai",
+              "meta_ai",
+              "naver_ai_tab",
+              "qwen",
+              "doubao",
+              "bing_ai_mode",
+              "bing_ai_overview",
+              "baidu_wenxin",
+              "walmart_sparky"
+            ]
+          },
+          "country_code": {
+            "type": "string"
+          },
+          "language_code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "submitted",
+              "completed",
+              "failed",
+              "no_result"
+            ]
+          },
+          "credits_cost": {
+            "type": "integer"
+          },
+          "credit_state": {
+            "type": "string",
+            "enum": [
+              "reserved",
+              "charged",
+              "refunded"
+            ]
+          },
+          "raw_response": {
+            "type": "string",
+            "nullable": true
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "fan_out_queries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "shopping_products": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "local_businesses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "ads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "mentions": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true
+          },
+          "error_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "duration": {
+            "type": "number",
+            "nullable": true
+          },
+          "executed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       }

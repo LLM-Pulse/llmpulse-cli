@@ -107,7 +107,7 @@ fn reports_the_rust_cli_version() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8(output.stdout).unwrap().trim(),
-        "llmpulse 2.4.0"
+        "llmpulse 2.5.0"
     );
 }
 
@@ -1267,5 +1267,141 @@ fn sends_the_citing_domains_as_one_comma_separated_value() {
         receiver.recv().unwrap().path,
         "/api/v1/citation_intelligence/mentions_by_domain?project_id=42&domains=gmac.com%2Ceducaweb.com"
     );
+    handle.join().unwrap();
+}
+
+#[test]
+fn queries_agent_traffic_urls_and_segments_with_filters() {
+    let (base_url, receiver, handle) = mock_server(200, r#"{"data":[],"total":0}"#);
+    let output = run(
+        &base_url,
+        &[
+            "agent-traffic",
+            "urls",
+            "--project-id",
+            "42",
+            "--range",
+            "14",
+            "--status",
+            "4xx",
+            "--verified-only",
+            "--sort",
+            "errors",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let req = receiver.recv().unwrap();
+    assert_eq!(req.method, "GET");
+    assert!(req.path.starts_with("/api/v1/agent_traffic/urls?"));
+    assert!(req.path.contains("project_id=42"));
+    assert!(req.path.contains("range=14"));
+    assert!(req.path.contains("status=4xx"));
+    assert!(req.path.contains("verified_only=true"));
+    assert!(req.path.contains("sort=errors"));
+    handle.join().unwrap();
+
+    let (base_url, receiver, handle) = mock_server(200, r#"{"data":[]}"#);
+    let output = run(
+        &base_url,
+        &[
+            "agent-traffic",
+            "segments",
+            "--project-id",
+            "42",
+            "--dimension",
+            "page_type",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let req = receiver.recv().unwrap();
+    assert_eq!(req.method, "GET");
+    assert_eq!(
+        req.path,
+        "/api/v1/agent_traffic/segments?project_id=42&dimension=page_type"
+    );
+    handle.join().unwrap();
+}
+
+#[test]
+fn previews_creates_and_deletes_url_segmentations() {
+    let (base_url, receiver, handle) = mock_server(200, r#"{"valid":true,"segments":[]}"#);
+    let dir = tempfile::tempdir().unwrap();
+    let rules_file = dir.path().join("rules.json");
+    std::fs::write(
+        &rules_file,
+        r#"[{"name":"Blog","clauses":[[{"field":"path","op":"starts_with","value":"/blog"}]]}]"#,
+    )
+    .unwrap();
+    let output = run(
+        &base_url,
+        &[
+            "url-segmentations",
+            "preview",
+            "--project-id",
+            "42",
+            "--rules-file",
+            rules_file.to_str().unwrap(),
+            "--strip-www",
+            "false",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let req = receiver.recv().unwrap();
+    assert_eq!(req.method, "POST");
+    assert_eq!(req.path, "/api/v1/url_segmentations/preview");
+    let body: serde_json::Value = serde_json::from_str(&req.body).unwrap();
+    assert_eq!(body["project_id"], 42);
+    assert_eq!(body["strip_www"], false);
+    assert_eq!(body["rules"][0]["name"], "Blog");
+    handle.join().unwrap();
+
+    // Deleting without --yes fails cleanly without a terminal
+    let output = Command::new(binary())
+        .args(["url-segmentations", "delete", "7", "--project-id", "42"])
+        .args([
+            "--api-key",
+            "test_key",
+            "--base-url",
+            "http://127.0.0.1:9/api/v1",
+        ])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("--yes"));
+
+    // Deleting with --yes sends DELETE with project_id in query string
+    let (base_url, receiver, handle) = mock_server(200, r#"{"deleted":true,"id":7}"#);
+    let output = run(
+        &base_url,
+        &[
+            "url-segmentations",
+            "delete",
+            "7",
+            "--project-id",
+            "42",
+            "--yes",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let req = receiver.recv().unwrap();
+    assert_eq!(req.method, "DELETE");
+    assert_eq!(req.path, "/api/v1/url_segmentations/7?project_id=42");
     handle.join().unwrap();
 }

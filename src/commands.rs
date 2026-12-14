@@ -192,6 +192,10 @@ async fn run_api_command(client: &ApiClient, global: &GlobalArgs, command: Comma
         Command::Collections { command } => run_collections(client, global, command).await,
         Command::Annotations { command } => run_annotations(client, global, command).await,
         Command::UrlLists { command } => run_url_lists(client, global, command).await,
+        Command::AgentTraffic { command } => run_agent_traffic(client, global, command).await,
+        Command::UrlSegmentations { command } => {
+            run_url_segmentations(client, global, command).await
+        }
         Command::Team { command } => run_team(client, global, command).await,
         Command::ApiKeys { command } => run_api_keys(client, global, command).await,
         Command::Cms { command } => run_cms(client, global, command).await,
@@ -199,6 +203,7 @@ async fn run_api_command(client: &ApiClient, global: &GlobalArgs, command: Comma
         Command::Reports { command } => run_reports(client, global, command).await,
         Command::GeoAudits { command } => run_geo_audits(client, global, command).await,
         Command::Webhooks { command } => run_webhooks(client, global, command).await,
+        Command::OnDemand { command } => run_on_demand(client, global, command).await,
         Command::Account => print_response(
             client.get("/account", &Vec::new()).await?,
             global.output,
@@ -1947,6 +1952,135 @@ async fn run_annotations(
     }
 }
 
+async fn run_agent_traffic(
+    client: &ApiClient,
+    global: &GlobalArgs,
+    command: AgentTrafficCommand,
+) -> Result<()> {
+    match command {
+        AgentTrafficCommand::Urls(args) => {
+            let mut query = project_query(client)?;
+            add_agent_traffic_filters(&mut query, &args.filters);
+            query.push_opt("view", args.view.as_deref());
+            query.push_opt("segment", args.segment.as_deref());
+            query.push_opt("sort", args.sort.as_deref());
+            query.push_opt("sort_dir", args.sort_dir.as_deref());
+            list_get(client, global, "/agent_traffic/urls", query).await
+        }
+        AgentTrafficCommand::Segments(args) => {
+            let mut query = project_query(client)?;
+            add_agent_traffic_filters(&mut query, &args.filters);
+            print_response(
+                client.get("/agent_traffic/segments", &query).await?,
+                global.output,
+                true,
+            )
+        }
+    }
+}
+
+fn add_agent_traffic_filters(query: &mut Query, filters: &AgentTrafficFilterArgs) {
+    add_dates(query, &filters.dates, true);
+    query.push_opt("bot", filters.bot.as_deref());
+    query.push_opt("company", filters.company.as_deref());
+    query.push_opt("host", filters.host.as_deref());
+    query.push_opt("path", filters.path.as_deref());
+    query.push_opt("path_match", filters.path_match.as_deref());
+    query.push_opt("status", filters.status.as_deref());
+    query.push_opt("dimension", filters.dimension.as_deref());
+    query.push_bool("verified_only", filters.verified_only);
+    query.push_bool("active_pages_only", filters.active_pages_only);
+}
+
+async fn run_url_segmentations(
+    client: &ApiClient,
+    global: &GlobalArgs,
+    command: UrlSegmentationsCommand,
+) -> Result<()> {
+    match command {
+        UrlSegmentationsCommand::List => {
+            let query = project_query(client)?;
+            print_response(
+                client.get("/url_segmentations", &query).await?,
+                global.output,
+                true,
+            )
+        }
+        UrlSegmentationsCommand::Preview(args) => {
+            let rules = read_rules_file(args.rules_file.as_deref())?;
+            let body = compact_object(json!({
+                "project_id": client.project_id()?,
+                "dsl_source": args.dsl_source,
+                "rules": rules,
+                "strip_www": args.strip_www,
+                "other_label": args.other_label,
+            }));
+            print_response(
+                client.post("/url_segmentations/preview", body).await?,
+                global.output,
+                false,
+            )
+        }
+        UrlSegmentationsCommand::Create(args) => {
+            let rules = read_rules_file(args.rules_file.as_deref())?;
+            let body = compact_object(json!({
+                "project_id": client.project_id()?,
+                "name": args.name,
+                "slug": args.slug,
+                "dsl_source": args.dsl_source,
+                "rules": rules,
+                "strip_www": args.strip_www,
+                "other_label": args.other_label,
+            }));
+            print_response(
+                client.post("/url_segmentations", body).await?,
+                global.output,
+                false,
+            )
+        }
+        UrlSegmentationsCommand::Update(args) => {
+            let rules = read_rules_file(args.rules_file.as_deref())?;
+            let body = compact_object(json!({
+                "project_id": client.project_id()?,
+                "name": args.name,
+                "dsl_source": args.dsl_source,
+                "rules": rules,
+                "strip_www": args.strip_www,
+                "other_label": args.other_label,
+            }));
+            print_response(
+                client
+                    .patch(&format!("/url_segmentations/{}", args.id), body)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        UrlSegmentationsCommand::Delete { id, yes } => {
+            confirm_delete(&format!("URL segmentation {id}"), yes)?;
+            let query = project_query(client)?;
+            print_response(
+                client
+                    .delete(&format!("/url_segmentations/{id}"), &query)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+    }
+}
+
+fn read_rules_file(path: Option<&str>) -> Result<Option<Value>> {
+    let Some(path) = path else {
+        return Ok(None);
+    };
+    let raw = std::fs::read_to_string(path)
+        .map_err(|err| CliError::Usage(format!("Could not read rules file {path}: {err}")))?;
+    let parsed: Value = serde_json::from_str(&raw)
+        .map_err(|err| CliError::Usage(format!("Invalid JSON in rules file {path}: {err}")))?;
+    Ok(Some(parsed))
+}
+
 async fn run_url_lists(
     client: &ApiClient,
     global: &GlobalArgs,
@@ -2609,6 +2743,89 @@ async fn run_webhooks(
                 global.output,
                 false,
             )
+        }
+    }
+}
+
+async fn run_on_demand(
+    client: &ApiClient,
+    global: &GlobalArgs,
+    command: OnDemandCommand,
+) -> Result<()> {
+    match command {
+        OnDemandCommand::Credits => print_response(
+            client.get("/on_demand/credits", &Vec::new()).await?,
+            global.output,
+            false,
+        ),
+        OnDemandCommand::List { status } => {
+            let mut query = Query::new();
+            query.push_opt("status", status);
+            query.push_opt("project_id", global.project_id);
+            list_get(client, global, "/on_demand/batches", query).await
+        }
+        OnDemandCommand::Create(args) => {
+            let mut body = serde_json::Map::new();
+            body.insert("prompts".into(), json!(args.prompts));
+            body.insert("models".into(), json!(args.models));
+            if let Some(runs) = args.runs {
+                body.insert("runs".into(), json!(runs));
+            }
+            if let Some(country_code) = args.country_code {
+                body.insert("country_code".into(), json!(country_code));
+            }
+            if let Some(language_code) = args.language_code {
+                body.insert("language_code".into(), json!(language_code));
+            }
+            if let Some(project_id) = global.project_id {
+                body.insert("project_id".into(), json!(project_id));
+            }
+            if let Some(location_id) = args.location_id {
+                body.insert("location_id".into(), json!(location_id));
+            }
+            if let Some(brand) = args.brand {
+                body.insert("brand".into(), json!({ "name": brand }));
+            }
+            if !args.competitors.is_empty() {
+                let comps: Vec<Value> = args
+                    .competitors
+                    .into_iter()
+                    .map(|name| json!({ "name": name }))
+                    .collect();
+                body.insert("competitors".into(), Value::Array(comps));
+            }
+            if let Some(webhook_url) = args.webhook_url {
+                body.insert("webhook_url".into(), json!(webhook_url));
+            }
+            if let Some(idempotency_key) = args.idempotency_key {
+                body.insert("idempotency_key".into(), json!(idempotency_key));
+            }
+            print_response(
+                client
+                    .post("/on_demand/batches", Value::Object(body))
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        OnDemandCommand::Get { id } => print_response(
+            client
+                .get(&format!("/on_demand/batches/{id}"), &Vec::new())
+                .await?,
+            global.output,
+            false,
+        ),
+        OnDemandCommand::Results { id, model, status } => {
+            let mut query = Query::new();
+            query.push_opt("model", model);
+            query.push_opt("status", status);
+            list_get(
+                client,
+                global,
+                &format!("/on_demand/batches/{id}/results"),
+                query,
+            )
+            .await
         }
     }
 }
