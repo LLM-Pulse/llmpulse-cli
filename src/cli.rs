@@ -201,6 +201,11 @@ pub enum Command {
         #[command(subcommand)]
         command: OnDemandCommand,
     },
+    /// Technical SEO and GEO Site Crawler: launch, monitor, diff, query and export crawls.
+    Crawl {
+        #[command(subcommand)]
+        command: CrawlCommand,
+    },
     /// Show plan, quota usage, and rate limits for the account.
     Account,
     /// List and inspect reputation reports.
@@ -2212,4 +2217,244 @@ pub struct UrlSegmentationUpdateArgs {
     pub strip_www: Option<bool>,
     #[arg(long)]
     pub other_label: Option<String>,
+}
+
+#[derive(Clone, Debug, Subcommand)]
+pub enum CrawlCommand {
+    /// List historical and active Site Crawler runs.
+    List {
+        #[arg(long)]
+        limit: Option<u32>,
+    },
+    /// Start a new Site Crawler run (optionally waiting and failing CI on regressions).
+    Run(CrawlStartArgs),
+    /// Get full summary and overview for one Site Crawler run (ID or "latest").
+    Get {
+        id: String,
+        #[arg(long)]
+        include_overview: Option<bool>,
+        #[arg(long)]
+        logs_days: Option<u32>,
+    },
+    /// Control an active Site Crawler run (pause, resume, cancel, speed).
+    Control {
+        id: String,
+        #[arg(long, value_parser = ["pause", "resume", "cancel", "speed"])]
+        action: String,
+        #[arg(long)]
+        max_rps: Option<f64>,
+        #[arg(long)]
+        finalize_partial: Option<bool>,
+    },
+    /// Fetch a live telemetry snapshot for an active crawl run.
+    Live { id: String },
+    /// Watch live crawl telemetry continuously in the terminal.
+    Watch {
+        id: String,
+        #[arg(long, default_value_t = 2)]
+        interval: u64,
+    },
+    /// Compare two completed Site Crawler runs for executive KPI deltas and robots.txt diff.
+    Compare {
+        id: String,
+        #[arg(long)]
+        base_run_id: Option<String>,
+        #[arg(long)]
+        sample_limit: Option<u32>,
+    },
+    /// List 5-state technical SEO and GEO crawl issues ranked by bot and AI impact.
+    Issues {
+        id: String,
+        #[arg(long)]
+        compare_run_id: Option<String>,
+        #[arg(long)]
+        issue_code: Option<String>,
+        #[arg(long, value_parser = ["current", "new", "added", "removed", "missing"])]
+        state: Option<String>,
+        #[arg(long)]
+        logs_days: Option<u32>,
+        #[arg(long)]
+        limit: Option<u32>,
+        #[arg(long)]
+        offset: Option<u32>,
+    },
+    /// Inspect site technical structure reports (robots, query_params, sitemaps, canonicals, redirects, duplicates, js_parity).
+    Structure {
+        id: String,
+        #[arg(long, value_parser = ["robots", "query_params", "sitemaps", "canonicals", "redirects", "duplicates", "js_parity"])]
+        section: Option<String>,
+        #[arg(long)]
+        logs_days: Option<u32>,
+        #[arg(long)]
+        limit: Option<u32>,
+        #[arg(long)]
+        offset: Option<u32>,
+    },
+    /// Query crawled URLs directly in DuckDB using presets, natural language, or structured filters.
+    Query(CrawlQueryArgs),
+    /// Inspect a single crawled URL (360-degree dossier).
+    Inspect {
+        id: String,
+        #[arg(long)]
+        url_id: Option<String>,
+        #[arg(long)]
+        url: Option<String>,
+        #[arg(long)]
+        path: Option<String>,
+        #[arg(long)]
+        logs_days: Option<u32>,
+    },
+    /// Aggregate crawl metrics by Shared URL Segmentation dimension.
+    Segments {
+        id: String,
+        #[arg(long)]
+        dimension_id: Option<u64>,
+        #[arg(long)]
+        logs_days: Option<u32>,
+    },
+    /// Cross-join crawled pages with 30-day Agent Analytics server logs.
+    LogsJoin {
+        id: String,
+        #[arg(long)]
+        logs_days: Option<u32>,
+        #[arg(long)]
+        sample_limit: Option<u32>,
+    },
+    /// List boilerplate-stripped internal body inlinks for a URL.
+    Inlinks {
+        id: String,
+        #[arg(long)]
+        url_id: Option<String>,
+        #[arg(long)]
+        path: Option<String>,
+        #[arg(long)]
+        limit: Option<u32>,
+        #[arg(long)]
+        offset: Option<u32>,
+    },
+    /// Fetch archived Markdown or raw HTML (30-day archive) with optional diff vs compare_run_id.
+    PageContent {
+        id: String,
+        #[arg(long)]
+        url_id: Option<String>,
+        #[arg(long)]
+        path: Option<String>,
+        #[arg(long, value_parser = ["markdown", "html"])]
+        content_format: Option<String>,
+        #[arg(long)]
+        max_chars: Option<u32>,
+        #[arg(long)]
+        compare_run_id: Option<String>,
+    },
+    /// Manage CSS, Regex, and JSON-LD custom extractions.
+    Extractions {
+        #[command(subcommand)]
+        command: CrawlExtractionsCommand,
+    },
+    /// Create an async or inline DuckDB bulk export (Parquet or csv.gz) in EU R2.
+    Export(CrawlExportArgs),
+    /// Check status and obtain a presigned download URL for a crawl export.
+    ExportStatus { id: String, export_id: String },
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct CrawlStartArgs {
+    #[arg(long)]
+    pub start_url: Option<String>,
+    #[arg(long, value_parser = ["standard", "list", "sitemap_only"])]
+    pub mode: Option<String>,
+    #[arg(long)]
+    pub max_urls: Option<u64>,
+    #[arg(long)]
+    pub max_depth: Option<u32>,
+    #[arg(long)]
+    pub max_rps: Option<f64>,
+    #[arg(long)]
+    pub adaptive_speed: Option<bool>,
+    #[arg(long)]
+    pub respect_robots_txt: Option<bool>,
+    #[arg(long)]
+    pub capture_html_archive: Option<bool>,
+    #[arg(long)]
+    pub user_agent: Option<String>,
+    #[arg(long)]
+    pub virtual_robots_txt: Option<String>,
+    /// File containing one seed URL per line (for mode=list).
+    #[arg(long)]
+    pub urls: Option<String>,
+    /// Wait for the crawl to finish before exiting.
+    #[arg(long)]
+    pub wait: bool,
+    /// Fail with non-zero exit code on regression rules (e.g. "ai_search_blocked>0,health_drop>5").
+    #[arg(long)]
+    pub fail_on_regression: Option<String>,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct CrawlQueryArgs {
+    pub id: String,
+    #[arg(long, value_parser = ["ai_blocked", "non_indexable", "crawl_waste", "orphans_in_logs", "ai_cited", "slow_pages"])]
+    pub preset: Option<String>,
+    #[arg(long)]
+    pub nl_query: Option<String>,
+    #[arg(long)]
+    pub search: Option<String>,
+    #[arg(long)]
+    pub dimension_id: Option<u64>,
+    #[arg(long)]
+    pub segment: Option<String>,
+    #[arg(long)]
+    pub sort: Option<String>,
+    #[arg(long, value_parser = ["asc", "desc"])]
+    pub direction: Option<String>,
+    #[arg(long)]
+    pub limit: Option<u32>,
+    #[arg(long)]
+    pub offset: Option<u32>,
+    #[arg(long)]
+    pub logs_days: Option<u32>,
+}
+
+#[derive(Clone, Debug, Subcommand)]
+pub enum CrawlExtractionsCommand {
+    /// List custom extraction rules configured on the project.
+    List,
+    /// Create a CSS, Regex, or JSON-LD custom extraction rule.
+    Create {
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        slug: Option<String>,
+        #[arg(long, value_parser = ["css", "regex", "jsonld"])]
+        extractor_type: String,
+        #[arg(long)]
+        expression: String,
+        #[arg(long)]
+        attribute_name: Option<String>,
+        #[arg(long)]
+        group_index: Option<u32>,
+    },
+    /// Delete a custom extraction rule by ID.
+    Delete {
+        id: u64,
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Re-run all project custom extractions retroactively over the 30-day HTML archive.
+    Run { id: String },
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct CrawlExportArgs {
+    pub id: String,
+    #[arg(long, value_parser = ["urls", "logs_join", "inlinks", "issues"])]
+    pub dataset: Option<String>,
+    #[arg(long, value_parser = ["parquet", "csv.gz"])]
+    pub file_format: Option<String>,
+    #[arg(long)]
+    pub preset: Option<String>,
+    #[arg(long)]
+    pub search: Option<String>,
+    #[arg(long)]
+    pub inline: Option<bool>,
 }

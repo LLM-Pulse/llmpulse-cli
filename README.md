@@ -13,7 +13,7 @@ The npm package installs the native binary for your platform. You can also downl
 To install from source with Cargo:
 
 ```bash
-cargo install --git https://github.com/LLM-Pulse/llmpulse-cli --tag v2.6.0 --locked
+cargo install --git https://github.com/LLM-Pulse/llmpulse-cli --tag v2.7.0 --locked
 ```
 
 You can also run the container locally:

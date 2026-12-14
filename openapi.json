@@ -3,7 +3,7 @@
   "info": {
     "title": "LLM Pulse API",
     "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access, fact_check_plan or on_demand_access), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.121.0",
+    "version": "1.122.0",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -145,6 +145,10 @@
     {
       "name": "On-Demand API",
       "description": "Enterprise credit-based prompt execution across all supported AI models without creating tracked project prompts. Submit 1 to 1,000 items per batch with optional multi-run sampling, geographic location targeting, stateless or project-based mention detection, per-batch or project webhooks, and JSON/flat/CSV result exports. Scale plan or above with an On-Demand credit pack or enterprise entitlement. Not available on white-label portals (403 ERR_INTEGRATION_UNAVAILABLE) or project-scoped API keys (403 ERR_KEY_PROJECT_SCOPED)."
+    },
+    {
+      "name": "Site Crawler",
+      "description": "Enterprise technical SEO and GEO site crawler powered by Rust and DuckDB over EU R2 Parquet. Launch standard, URL-list or sitemap crawls with adaptive AIMD pacing, stream real-time telemetry, diff any two crawls, cross-join crawled pages with 30-day Agent Analytics server logs and LLM citations, decompress 30-day archived Markdown/HTML on demand, manage custom CSS/Regex/JSON-LD extractions and generate bulk Parquet/CSV.GZ exports. Not available on white-label portals (403 ERR_INTEGRATION_UNAVAILABLE)."
     },
     {
       "name": "Webhooks",
@@ -407,7 +411,7 @@
         "x-llms-description": "Detailed info for one project: matching names, locale, industry, app store IDs, prompt limit, stats, data connection status.",
         "operationId": "getProjectDetails",
         "x-mcp-tool": "get_project_details",
-        "description": "Detailed info for one project: matching_names, additional_owned_domains, industry, business model, primary products, target audience, brand voice, locale, app store IDs, prompt_limit (the project's own prompt cap, null without one), project_type (the pricing agreement type the project is billed as, such as core or lean, null without one), stats (incl. prompts_by_brand_kind counts and prompts_available, how many prompts can still be added: the lower of the project's free slots and the account's remaining prompts, null when neither caps it), data_coverage (models, countries and languages with data), the status of each data connection (search_console, ai_traffic, agent_traffic) with the connect_url where the user connects it, and for a pitch project its pitch_expires_at and pitch_run (when it ran, the AI models it asked and how many answers arrived).",
+        "description": "Detailed info for one project: matching_names, additional_owned_domains, owned_platform_paths, industry, business model, primary products, target audience, brand voice, locale, app store IDs, prompt_limit (the project's own prompt cap, null without one), project_type (the pricing agreement type the project is billed as, such as core or lean, null without one), stats (incl. prompts_by_brand_kind counts and prompts_available, how many prompts can still be added: the lower of the project's free slots and the account's remaining prompts, null when neither caps it), data_coverage (models, countries and languages with data), the status of each data connection (search_console, ai_traffic, agent_traffic) with the connect_url where the user connects it, and for a pitch project its pitch_expires_at and pitch_run (when it ran, the AI models it asked and how many answers arrived).",
         "parameters": [
           {
             "name": "id",
@@ -900,7 +904,7 @@
         "operationId": "updateProject",
         "x-mcp-tool": "update_project",
         "x-write": true,
-        "description": "Updates the project name and profile, the same fields as Project Settings: name, brand_name, description, industry, business_model (plus business_model_other when it is OTHER), target_audience, brand_voice, goals, primary_products, matching_names, and the additional owned domains (additional_owned_domains). Send only the fields to change; unknown fields are rejected, and a request is applied whole or not at all. All seven Brand Book fields feed every GEO Writer task and prompt suggestions; only industry, description, and target_audience help Recommendations. A matching_names change re-runs mention/citation matching over the project history in the background, and an additional_owned_domains change reprocesses the past answers that cite an added or removed domain (rematching=true); further edits are rejected while that runs. Only the account owner can send additional_owned_domains: a team member key gets ERR_INSUFFICIENT_PERMISSION and nothing is applied. prompt_limit sets or (null) removes the project's own prompt cap, as in Account Settings > Prompt Limits. Only the account owner or a co-owner whose permissions grant Projects update can send it (Account Settings > Prompt Limits lets any co-owner change it; here a co-owner, like every team member, also needs Projects update): any other team member gets ERR_INSUFFICIENT_PERMISSION, and a key limited to some projects ERR_KEY_PROJECT_SCOPED, with nothing applied. A request that sends only prompt_limit is applied even while a rematch runs. project_type, for accounts billed per project type under a pricing agreement and sent on its own, moves the project to another of the account's types (such as core or lean): the new type's prompt cap applies at once and its price from the next renewal; it follows the prompt_limit rules on who may send it. pitch false, sent on its own, converts a pitch project into a tracked project, like Convert in the app: it keeps its answers and metrics, is no longer deleted, takes a project slot, and its prompts count against the prompt quota and run on the account's schedule from the next run. It cannot be undone and does not give back the month's pitch project. Converting needs the Projects update and create permissions (ERR_INSUFFICIENT_PERMISSION) and a key for the whole account (ERR_KEY_PROJECT_SCOPED); ERR_LIMIT_REACHED, with error.meta.limit, when the account has no project slot or prompts left or the project has more prompts or competitors than the plan allows per project, and ERR_INVALID_PARAM when the project is not a live pitch project. A pitch project's website, brand name, matching names, country, language and prompt limit (and name while it has no brand name) are fixed from creation: changing one returns ERR_INVALID_PARAM, so convert it with pitch false first. Requires a `read_write` scope API key.",
+        "description": "Updates the project name and profile, the same fields as Project Settings: name, brand_name, description, industry, business_model (plus business_model_other when it is OTHER), target_audience, brand_voice, goals, primary_products, matching_names, the additional owned domains (additional_owned_domains) and the Other platforms paths (owned_platform_paths). Send only the fields to change; unknown fields are rejected, and a request is applied whole or not at all. All seven Brand Book fields feed every GEO Writer task and prompt suggestions; only industry, description, and target_audience help Recommendations. A matching_names change re-runs mention/citation matching over the project history in the background, and an additional_owned_domains change reprocesses the past answers that cite an added or removed domain (rematching=true); further edits are rejected while that runs. Only the account owner can send additional_owned_domains: a team member key gets ERR_INSUFFICIENT_PERMISSION and nothing is applied. prompt_limit sets or (null) removes the project's own prompt cap, as in Account Settings > Prompt Limits. Only the account owner or a co-owner whose permissions grant Projects update can send it (Account Settings > Prompt Limits lets any co-owner change it; here a co-owner, like every team member, also needs Projects update): any other team member gets ERR_INSUFFICIENT_PERMISSION, and a key limited to some projects ERR_KEY_PROJECT_SCOPED, with nothing applied. A request that sends only prompt_limit is applied even while a rematch runs. project_type, for accounts billed per project type under a pricing agreement and sent on its own, moves the project to another of the account's types (such as core or lean): the new type's prompt cap applies at once and its price from the next renewal; it follows the prompt_limit rules on who may send it. pitch false, sent on its own, converts a pitch project into a tracked project, like Convert in the app: it keeps its answers and metrics, is no longer deleted, takes a project slot, and its prompts count against the prompt quota and run on the account's schedule from the next run. It cannot be undone and does not give back the month's pitch project. Converting needs the Projects update and create permissions (ERR_INSUFFICIENT_PERMISSION) and a key for the whole account (ERR_KEY_PROJECT_SCOPED); ERR_LIMIT_REACHED, with error.meta.limit, when the account has no project slot or prompts left or the project has more prompts or competitors than the plan allows per project, and ERR_INVALID_PARAM when the project is not a live pitch project. A pitch project's website, brand name, matching names, country, language and prompt limit (and name while it has no brand name) are fixed from creation: changing one returns ERR_INVALID_PARAM, so convert it with pitch false first. Requires a `read_write` scope API key.",
         "parameters": [
           {
             "name": "id",
@@ -976,7 +980,14 @@
                     "items": {
                       "type": "string"
                     },
-                    "description": "FULL replacement list (at most 10) of other domains the brand owns, such as a blog or a country site; [] clears it. Citations from them count as owned, like the project website. Each entry is a website's own domain and covers its subdomains; a pasted URL is stored as its domain (https://www.acme.co.uk/x becomes acme.co.uk). A list the domain editor would refuse (a subdomain such as blog.acme.com, a platform many companies share such as youtube.com, amazon.com or wordpress.com, the project website, a tracked competitor domain, a duplicate or an entry that is not a domain) is rejected with ERR_INVALID_PARAM and the reason. Order does not matter, and an unchanged list starts nothing. Account owner only, on every plan"
+                    "description": "FULL replacement list (at most 10) of other domains the brand owns, such as a blog or a country site; [] clears it. Citations from them count as owned, like the project website. Each entry is a website's own domain and covers its subdomains; a pasted URL is stored as its domain (https://www.acme.co.uk/x becomes acme.co.uk). A list the domain editor would refuse (a subdomain such as blog.acme.com, a whole shared platform such as youtube.com, amazon.com or wordpress.com, the project website, a tracked competitor domain, a duplicate or an entry that is not a domain) is rejected with ERR_INVALID_PARAM and the reason; the brand's own account on a shared platform goes in owned_platform_paths. Order does not matter, and an unchanged list starts nothing. Account owner only, on every plan"
+                  },
+                  "owned_platform_paths": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "FULL replacement list (at most 10) of the brand's own accounts on platforms many companies share, as host and path (github.com/acme, medium.com/@acme), as in Brand channels > Other platforms; [] clears it. Only that host's URLs under that path count as owned, by whole segments and in any letter case; stored decoded and in lowercase. A whole section of a platform (github.com/topics), a platform with its own Social & Communities channel (such as linkedin.com or youtube.com), an entry with no path, a duplicate or a path a competitor's citation rule covers is rejected with ERR_INVALID_PARAM and the reason. Saved and reprocessed like additional_owned_domains, and the list left out is kept. Account owner only, on every plan"
                   },
                   "prompt_limit": {
                     "type": "integer",
@@ -6032,7 +6043,7 @@
           "AI & Agent Traffic"
         ],
         "summary": "Per-URL AI bot & crawler traffic (Scale plan or above)",
-        "x-llms-description": "Paginated per-URL AI bot and search crawler traffic (requests, 2xx/3xx/4xx/5xx status codes, bytes, TTFB, bots, and URL segments), aggregated or by day (Scale+).",
+        "x-llms-description": "Paginated per-URL AI bot and search crawler traffic (requests, 2xx/3xx/4xx/5xx status codes, bytes, TTFB, bots, and URL segments), aggregated or by day (Scale plan or above).",
         "description": "Paginated per-URL AI bot and search crawler traffic hitting the project's origin server. Returns requests, HTTP status breakdown (2xx/3xx/4xx/5xx and errors), bytes, average TTFB, verified request count, active-page flag, per-bot counts, and matched URL segment. Filter by bot, company, host, path, HTTP status class, URL segmentation dimension/segment, verified crawlers, or active pages; view aggregated (per host+path) or by_day (per day+host+path). Supports output=flat and output=csv. Requires the Scale plan or above (Self-Serve: Googlebot and OAI-SearchBot over the last 14 days; Enterprise: all 47 bots over up to 180 days). Projects with no connected or imported agent traffic source receive ERR_AGENT_TRAFFIC_NOT_CONNECTED (404).",
         "operationId": "listAgentTrafficUrls",
         "x-mcp-tool": "get_agent_traffic_urls",
@@ -6225,7 +6236,7 @@
           "AI & Agent Traffic"
         ],
         "summary": "Segmented AI bot & crawler traffic (Scale plan or above)",
-        "x-llms-description": "AI bot and search crawler traffic broken down by Shared URL Segmentation (requests, unique URLs, errors, bytes, TTFB, shares) (Scale+).",
+        "x-llms-description": "AI bot and search crawler traffic broken down by Shared URL Segmentation (requests, unique URLs, errors, bytes, TTFB, shares) (Scale plan or above).",
         "description": "Aggregated AI bot and search crawler traffic grouped by a project's Shared URL Segmentation dimension. Returns requests, unique URL count, 4xx/5xx errors, bytes, average TTFB, and traffic/URL shares per segment (including __other__). When the project has no shared dimension configured, dimension is null and data is empty. Supports output=flat and output=csv. Requires the Scale plan or above and a connected or imported agent traffic source.",
         "operationId": "getAgentTrafficSegments",
         "x-mcp-tool": "get_agent_traffic_segments",
@@ -6361,7 +6372,7 @@
           "AI & Agent Traffic"
         ],
         "summary": "List Shared URL Segmentations (Scale plan or above)",
-        "x-llms-description": "List a project's Shared URL Segmentation dimensions, rules, DSL source, and tier limits (Scale+).",
+        "x-llms-description": "List a project's Shared URL Segmentation dimensions, rules, DSL source, and tier limits (Scale plan or above).",
         "description": "Lists the Shared URL Segmentation dimensions configured for a project, with their structured rules, Segment Language DSL source, version, rule counts, and account dimension/rule limits. Supports output=flat and output=csv. Requires the Scale plan or above; team members need Project Settings read permission.",
         "operationId": "listUrlSegmentations",
         "x-mcp-tool": "list_url_segmentations",
@@ -6398,7 +6409,7 @@
           "AI & Agent Traffic"
         ],
         "summary": "Create a Shared URL Segmentation (Scale plan or above)",
-        "x-llms-description": "Create a Shared URL Segmentation dimension from structured rules or Segment Language DSL (Scale+).",
+        "x-llms-description": "Create a Shared URL Segmentation dimension from structured rules or Segment Language DSL (Scale plan or above).",
         "description": "Creates a Shared URL Segmentation dimension for a project from either structured rules or Segment Language DSL (dsl_source). Self-Serve plans (Scale through Partner++) support 1 dimension with up to 20 rules; Enterprise supports up to 10 dimensions with 50 rules each. Exceeding the dimension cap returns 422 ERR_LIMIT_REACHED. Requires a read_write API key, the Scale plan or above, and Project Settings update permission for team members.",
         "operationId": "createUrlSegmentation",
         "x-mcp-tool": "create_url_segmentation",
@@ -6443,7 +6454,7 @@
           "AI & Agent Traffic"
         ],
         "summary": "Preview Shared URL Segmentation rules (Scale plan or above)",
-        "x-llms-description": "Read-only live preview of candidate URL segmentation rules or Segment Language DSL against real project URLs, with optional additive AI suggestions for unmatched URLs (Scale+).",
+        "x-llms-description": "Read-only live preview of candidate URL segmentation rules or Segment Language DSL against real project URLs, with optional additive AI suggestions for unmatched URLs (Scale plan or above).",
         "description": "Evaluates candidate Shared URL Segmentation rules or Segment Language DSL (dsl_source) against real project URLs (up to 50,000 log URLs or owned cited URLs) without saving. Returns per-segment URL and request coverage, sample matched URLs, and top unmatched URLs. Pass suggest_unmatched=true to receive validated additive AI rule suggestions (new_rule or extend_rule) covering unmatched URLs while keeping existing rules intact (requires an active spendable account, Project Settings update permission for team members, and is unavailable on client portals). Read-only POST: works with read-only API keys. Requires the Scale plan or above and Project Settings read permission for team members.",
         "operationId": "previewUrlSegmentation",
         "x-mcp-tool": "preview_url_segmentation",
@@ -6493,7 +6504,7 @@
           "AI & Agent Traffic"
         ],
         "summary": "Update a Shared URL Segmentation (Scale plan or above)",
-        "x-llms-description": "Update a Shared URL Segmentation dimension's name, options, rules, or Segment Language DSL (Scale+).",
+        "x-llms-description": "Update a Shared URL Segmentation dimension's name, options, rules, or Segment Language DSL (Scale plan or above).",
         "description": "Updates a Shared URL Segmentation dimension's name, strip_www, other_label, and/or rules (or dsl_source). Changing the rules automatically increments the dimension version. Requires a read_write API key, the Scale plan or above, and Project Settings update permission for team members.",
         "operationId": "updateUrlSegmentation",
         "x-mcp-tool": "update_url_segmentation",
@@ -6547,7 +6558,7 @@
           "AI & Agent Traffic"
         ],
         "summary": "Delete a Shared URL Segmentation (Scale plan or above)",
-        "x-llms-description": "Delete a Shared URL Segmentation dimension and its rules; raw bot logs are kept (Scale+).",
+        "x-llms-description": "Delete a Shared URL Segmentation dimension and its rules; raw bot logs are kept (Scale plan or above).",
         "description": "Deletes a Shared URL Segmentation dimension and its rules irreversibly. Underlying bot logs are not affected. Requires a read_write API key, the Scale plan or above, and Project Settings update permission for team members.",
         "operationId": "deleteUrlSegmentation",
         "x-mcp-tool": "delete_url_segmentation",
@@ -7879,7 +7890,7 @@
                     "items": {
                       "type": "string"
                     },
-                    "description": "FULL replacement list of extra LinkedIn company, school or showcase page URLs (at most 10); [] clears it"
+                    "description": "FULL replacement list of extra LinkedIn company, school, showcase or personal (/in/) page URLs (at most 10); [] clears it"
                   },
                   "x_extra_profile_urls": {
                     "type": "array",
@@ -14058,6 +14069,2054 @@
         }
       }
     },
+    "/site_crawls": {
+      "get": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "List Site Crawler runs",
+        "x-llms-description": "List historical and active Site Crawler runs for a project, along with crawler configuration (without secrets) and account monthly crawl envelope usage.",
+        "operationId": "listSiteCrawls",
+        "x-mcp-tool": "list_site_crawls",
+        "x-plan": "site_crawler_access",
+        "description": "Lists Site Crawler runs for the specified project in reverse chronological order, along with non-secret crawler configuration and the account monthly URL crawl envelope. Supports `output=flat` and `output=csv`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "config",
+                    "envelope",
+                    "total",
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "config": {
+                      "type": "object"
+                    },
+                    "envelope": {
+                      "type": "object"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Start a Site Crawler run",
+        "x-llms-description": "Launch a new Site Crawler run in standard, list (up to 100k seed URLs) or sitemap_only mode with adaptive AIMD pacing, or validate quota with dry_run=true.",
+        "operationId": "startSiteCrawl",
+        "x-mcp-tool": "start_site_crawl",
+        "x-plan": "site_crawler_access",
+        "x-write": true,
+        "description": "Starts a new Site Crawler run for the project in `standard`, `list`, or `sitemap_only` mode. Pass `dry_run: true` to validate monthly crawl envelope usage and RPS caps without starting a crawl.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "project_id"
+                ],
+                "properties": {
+                  "project_id": {
+                    "type": "integer"
+                  },
+                  "start_url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "list",
+                      "sitemap_only"
+                    ]
+                  },
+                  "max_urls": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20000000
+                  },
+                  "max_depth": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50
+                  },
+                  "max_rps": {
+                    "type": "number",
+                    "minimum": 0.2,
+                    "maximum": 250
+                  },
+                  "adaptive_speed": {
+                    "type": "boolean"
+                  },
+                  "respect_robots_txt": {
+                    "type": "boolean"
+                  },
+                  "capture_html_archive": {
+                    "type": "boolean"
+                  },
+                  "user_agent": {
+                    "type": "string"
+                  },
+                  "virtual_robots_txt": {
+                    "type": "string"
+                  },
+                  "seed_urls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Crawl started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run",
+                    "envelope",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run": {
+                      "type": "object"
+                    },
+                    "envelope": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Dry-run validation preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "dry_run",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "dry_run": {
+                      "type": "boolean"
+                    },
+                    "mode": {
+                      "type": "string"
+                    },
+                    "start_url": {
+                      "type": "string"
+                    },
+                    "max_urls": {
+                      "type": "integer"
+                    },
+                    "max_depth": {
+                      "type": "integer"
+                    },
+                    "max_rps": {
+                      "type": "number"
+                    },
+                    "adaptive_speed": {
+                      "type": "boolean"
+                    },
+                    "respect_robots_txt": {
+                      "type": "boolean"
+                    },
+                    "capture_html_archive": {
+                      "type": "boolean"
+                    },
+                    "domain_verified": {
+                      "type": "boolean"
+                    },
+                    "domain_verification_method": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "effective_max_rps": {
+                      "type": "number"
+                    },
+                    "envelope_used": {
+                      "type": "integer"
+                    },
+                    "envelope_limit": {
+                      "type": "integer"
+                    },
+                    "envelope_remaining": {
+                      "type": "integer"
+                    },
+                    "estimated_max_consumption": {
+                      "type": "integer"
+                    },
+                    "crawler_configured": {
+                      "type": "boolean"
+                    },
+                    "envelope": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}": {
+      "get": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Get a Site Crawler run summary",
+        "x-llms-description": "Return full summary metrics, category Health Scores, robots.txt diff and overview distributions for a Site Crawler run (accepts numeric ID or \"latest\").",
+        "operationId": "getSiteCrawl",
+        "x-mcp-tool": "get_site_crawl",
+        "x-plan": "site_crawler_access",
+        "description": "Returns the complete summary for one crawl run (or `latest`), including category Health Scores, robots.txt diff and optional DuckDB overview distributions.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Crawl run numeric ID or `latest`."
+          },
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "include_overview",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "logs_days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "config",
+                    "run",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "config": {
+                      "type": "object"
+                    },
+                    "run": {
+                      "type": "object"
+                    },
+                    "overview": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/control": {
+      "post": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Control an active Site Crawler run",
+        "x-llms-description": "Pause, resume, cancel (with optional partial Parquet finalization), or adjust live AIMD max_rps ceiling on an active Site Crawler run.",
+        "operationId": "controlSiteCrawl",
+        "x-mcp-tool": "control_site_crawl",
+        "x-plan": "site_crawler_access",
+        "x-write": true,
+        "description": "Sends a live control command (`pause`, `resume`, `cancel`, or `speed`) to an active crawl run.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "project_id",
+                  "action"
+                ],
+                "properties": {
+                  "project_id": {
+                    "type": "integer"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "pause",
+                      "resume",
+                      "cancel",
+                      "speed"
+                    ]
+                  },
+                  "max_rps": {
+                    "type": "number"
+                  },
+                  "finalize_partial": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "action",
+                    "status",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "action": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "result": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/live": {
+      "get": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Get live Site Crawler telemetry",
+        "x-llms-description": "Read real-time crawl telemetry including phase, progress %, live AIMD req/s, origin TTFB p50/p95, 30-minute status buckets, recent URL stream and grouped error patterns.",
+        "operationId": "getSiteCrawlLiveTelemetry",
+        "x-mcp-tool": "get_site_crawl_live_telemetry",
+        "x-plan": "site_crawler_access",
+        "description": "Returns a real-time telemetry snapshot from the Rust crawler / Redis with zero Postgres write overhead.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "finished": {
+                      "type": "boolean"
+                    },
+                    "live": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/compare": {
+      "get": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Compare two Site Crawler runs",
+        "x-llms-description": "Compute executive deltas (Health Score, indexability, AI Search Ready %), unified robots.txt diff and top URL state transitions between any two crawls.",
+        "operationId": "compareSiteCrawls",
+        "x-mcp-tool": "compare_site_crawls",
+        "x-plan": "site_crawler_access",
+        "description": "Compares a crawl run against `base_run_id` (defaults to `previous`), returning executive deltas, robots.txt diff and sample URL transitions.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "base_run_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "previous"
+            }
+          },
+          {
+            "name": "sample_limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "base_run_id",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "base_run_id": {
+                      "type": "integer"
+                    },
+                    "summary": {
+                      "type": "object"
+                    },
+                    "deltas": {
+                      "type": "object"
+                    },
+                    "status_transitions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "new_urls": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "removed_urls": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "robots_diff": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "query_ms": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/issues": {
+      "get": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "List Site Crawler issues (5-state diff)",
+        "x-llms-description": "Return technical SEO and GEO crawl issues with 5-state diff (current, new, added, removed, missing) ranked by 30-day bot hits and AI citations.",
+        "operationId": "getSiteCrawlIssues",
+        "x-mcp-tool": "get_site_crawl_issues",
+        "x-plan": "site_crawler_access",
+        "description": "Lists issues detected in a crawl run with optional 5-state diff against `compare_run_id`. Supports `output=flat` and `output=csv`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "compare_run_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "issue_code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "current",
+                "new",
+                "added",
+                "removed",
+                "missing"
+              ]
+            }
+          },
+          {
+            "name": "logs_days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "default": 30
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "total",
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "compare_run_id": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "urls": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "total_urls": {
+                      "type": "integer"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/structure": {
+      "get": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Get Site Crawler structure report",
+        "x-llms-description": "Inspect technical site structure across 7 sections (robots, query_params, sitemaps, canonicals, redirects, duplicates, js_parity) with flat/CSV support.",
+        "operationId": "getSiteCrawlStructure",
+        "x-mcp-tool": "get_site_crawl_structure",
+        "x-plan": "site_crawler_access",
+        "description": "Returns one structural diagnostics table selected via `section`. Supports `output=flat` and `output=csv`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "robots",
+                "query_params",
+                "sitemaps",
+                "canonicals",
+                "redirects",
+                "duplicates",
+                "js_parity"
+              ],
+              "default": "robots"
+            }
+          },
+          {
+            "name": "logs_days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "default": 30
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "section",
+                    "total",
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "section": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "robots_diff": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/urls/query": {
+      "post": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Query crawled URLs in DuckDB",
+        "x-llms-description": "Query crawled URLs with structured AND/OR filter_groups, presets, natural-language nl_query, URL segment filters, sorting and column projection directly over Parquet in DuckDB.",
+        "operationId": "querySiteCrawlUrls",
+        "x-mcp-tool": "query_site_crawl_urls",
+        "x-plan": "site_crawler_access",
+        "description": "Read-only POST endpoint that queries crawled URLs in DuckDB using structured AND/OR filters, presets, or natural-language queries. Supports `output=flat` and `output=csv`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "project_id"
+                ],
+                "properties": {
+                  "project_id": {
+                    "type": "integer"
+                  },
+                  "filter_groups": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "preset": {
+                    "type": "string",
+                    "enum": [
+                      "ai_blocked",
+                      "non_indexable",
+                      "crawl_waste",
+                      "orphans_in_logs",
+                      "ai_cited",
+                      "slow_pages",
+                      "high_value_deep"
+                    ]
+                  },
+                  "nl_query": {
+                    "type": "string"
+                  },
+                  "search": {
+                    "type": "string"
+                  },
+                  "dimension_id": {
+                    "type": "integer"
+                  },
+                  "segment": {
+                    "type": "string"
+                  },
+                  "select": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "sort": {
+                    "type": "string"
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ]
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "default": 50
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0
+                  },
+                  "logs_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365,
+                    "default": 30
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "total",
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "query_ms": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "compiled_filters": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/url": {
+      "get": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Inspect a single crawled URL (360-degree dossier)",
+        "x-llms-description": "Retrieve complete single-URL diagnostics in one call including crawl signals, canonical/redirect health, 30-day bot logs, AI citations, custom extracts and top internal inlinks.",
+        "operationId": "inspectSiteCrawlUrl",
+        "x-mcp-tool": "inspect_site_crawl_url",
+        "x-plan": "site_crawler_access",
+        "description": "Returns the complete 360-degree diagnostic dossier for one URL identified by `url_id`, `url`, or `path`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "url_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "logs_days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "found": {
+                      "type": "boolean"
+                    },
+                    "page": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "inlinks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "custom_extracts": {
+                      "type": "object"
+                    },
+                    "hreflangs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "logs_by_bot": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "ai_citations": {
+                      "type": "object"
+                    },
+                    "has_html_archive": {
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/segments": {
+      "get": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Get Site Crawler metrics by URL Segment",
+        "x-llms-description": "Aggregate crawl indexability, AI Search readiness, click depth, bot hits, LLM citations and TTFB across any Shared URL Segmentation dimension.",
+        "operationId": "getSiteCrawlSegments",
+        "x-mcp-tool": "get_site_crawl_segments",
+        "x-plan": "site_crawler_access",
+        "description": "Evaluates a project's Shared URL Segmentation dimension against the crawl run in DuckDB. Supports `output=flat` and `output=csv`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "dimension_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "logs_days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "default": 30
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "total",
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "dimension_id": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/logs_join": {
+      "get": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Get Crawl x Logs cross-join report",
+        "x-llms-description": "Join Site Crawler pages with 30-day Agent Analytics server logs to report bot coverage %, crawl budget waste %, 4 overlap quadrants and waste by bot family.",
+        "operationId": "getSiteCrawlLogsJoin",
+        "x-mcp-tool": "get_site_crawl_logs_join",
+        "x-plan": "site_crawler_access",
+        "description": "Cross-joins the crawl's `pages.parquet` with Agent Analytics server logs on `url_hash` inside DuckDB.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "logs_days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "default": 30
+            }
+          },
+          {
+            "name": "sample_limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "has_logs": {
+                      "type": "boolean"
+                    },
+                    "kpis": {
+                      "type": "object"
+                    },
+                    "quadrants": {
+                      "type": "object"
+                    },
+                    "bot_waste": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "top_waste_urls": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "top_orphan_urls": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "query_ms": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/inlinks": {
+      "get": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "List internal body inlinks for a URL",
+        "x-llms-description": "Return boilerplate-stripped internal body inlinks pointing to a crawled URL, ordered by source PageRank with anchor text and nofollow flags.",
+        "operationId": "getSiteCrawlInlinks",
+        "x-mcp-tool": "get_site_crawl_inlinks",
+        "x-plan": "site_crawler_access",
+        "description": "Lists internal body inlinks to a target URL from `inlinks.parquet`. Supports `output=flat` and `output=csv`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "url_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "total",
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/page_content": {
+      "get": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Fetch archived page Markdown or HTML (+ optional diff)",
+        "x-llms-description": "Decompress a crawled page on the fly from the 30-day zstd HTML archive in EU R2 as clean Markdown or raw HTML, with optional unified Markdown diff against compare_run_id.",
+        "operationId": "getSiteCrawlPageContent",
+        "x-mcp-tool": "get_site_crawl_page_content",
+        "x-plan": "site_crawler_access",
+        "description": "Reads a single crawled page from the 30-day zstd-compressed EU R2 HTML archive via HTTP Range request, returning clean Markdown (`content_format=markdown`) or HTML, plus an optional unified diff against `compare_run_id`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "url_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "content_format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "markdown",
+                "html"
+              ],
+              "default": "markdown"
+            }
+          },
+          {
+            "name": "max_chars",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 200,
+              "maximum": 100000,
+              "default": 12000
+            }
+          },
+          {
+            "name": "compare_run_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "found": {
+                      "type": "boolean"
+                    },
+                    "format": {
+                      "type": "string"
+                    },
+                    "compare_run_id": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "content": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "diff": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawl_extractions": {
+      "get": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "List custom Site Crawler extractions",
+        "x-llms-description": "List CSS, Regex and JSON-LD custom extraction rules configured on a project.",
+        "operationId": "listSiteCrawlExtractions",
+        "x-mcp-tool": "list_site_crawl_extractions",
+        "x-plan": "site_crawler_access",
+        "description": "Lists custom extraction rules configured for the project. Supports `output=flat` and `output=csv`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "total",
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Create a custom Site Crawler extraction",
+        "x-llms-description": "Create a CSS, Regex or JSON-LD extraction rule evaluated inline on future crawls and retroactively over the 30-day HTML archive.",
+        "operationId": "createSiteCrawlExtraction",
+        "x-mcp-tool": "create_site_crawl_extraction",
+        "x-plan": "site_crawler_access",
+        "x-write": true,
+        "description": "Creates a project custom extraction rule (`css`, `regex`, or `jsonld`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "project_id",
+                  "name",
+                  "extractor_type",
+                  "expression"
+                ],
+                "properties": {
+                  "project_id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "type": "string"
+                  },
+                  "extractor_type": {
+                    "type": "string",
+                    "enum": [
+                      "css",
+                      "regex",
+                      "jsonld"
+                    ]
+                  },
+                  "expression": {
+                    "type": "string"
+                  },
+                  "attribute_name": {
+                    "type": "string"
+                  },
+                  "group_index": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "extraction",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "extraction": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawl_extractions/{id}": {
+      "delete": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Delete a custom Site Crawler extraction",
+        "x-llms-description": "Delete a project custom Site Crawler extraction rule by ID.",
+        "operationId": "deleteSiteCrawlExtraction",
+        "x-mcp-tool": "delete_site_crawl_extraction",
+        "x-plan": "site_crawler_access",
+        "x-write": true,
+        "description": "Permanently deletes a custom extraction rule belonging to the project.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "deleted",
+                    "id",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "deleted": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/extractions/run": {
+      "post": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Re-run custom extractions on 30-day HTML archive",
+        "x-llms-description": "Re-evaluate all project CSS, Regex and JSON-LD custom extractions retroactively across the 30-day compressed HTML archive of a completed crawl run.",
+        "operationId": "runSiteCrawlExtractions",
+        "x-mcp-tool": "run_site_crawl_extractions",
+        "x-plan": "site_crawler_access",
+        "x-write": true,
+        "description": "Scans archived HTML bundles in EU R2 for the crawl run and regenerates `custom_extracts.parquet`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "project_id"
+                ],
+                "properties": {
+                  "project_id": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "pages_scanned": {
+                      "type": "integer"
+                    },
+                    "matches_extracted": {
+                      "type": "integer"
+                    },
+                    "rows_written": {
+                      "type": "integer"
+                    },
+                    "artifact_key": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "samples": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/exports": {
+      "post": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Create a Site Crawler bulk export",
+        "x-llms-description": "Generate a bulk Parquet or gzipped CSV export (urls, logs_join, inlinks, or issues) in DuckDB and upload it to EU R2 with a presigned download URL.",
+        "operationId": "createSiteCrawlExport",
+        "x-mcp-tool": "create_site_crawl_export",
+        "x-plan": "site_crawler_access",
+        "x-write": true,
+        "description": "Creates an async (or inline for small files) DuckDB export uploaded to EU R2.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "project_id"
+                ],
+                "properties": {
+                  "project_id": {
+                    "type": "integer"
+                  },
+                  "dataset": {
+                    "type": "string",
+                    "enum": [
+                      "urls",
+                      "logs_join",
+                      "inlinks",
+                      "issues"
+                    ],
+                    "default": "urls"
+                  },
+                  "file_format": {
+                    "type": "string",
+                    "enum": [
+                      "parquet",
+                      "csv.gz"
+                    ],
+                    "default": "csv.gz"
+                  },
+                  "filter_groups": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "preset": {
+                    "type": "string"
+                  },
+                  "search": {
+                    "type": "string"
+                  },
+                  "select": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "inline": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "export",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "export": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site_crawls/{id}/exports/{export_id}": {
+      "get": {
+        "tags": [
+          "Site Crawler"
+        ],
+        "summary": "Get Site Crawler export status & download URL",
+        "x-llms-description": "Poll a Site Crawler bulk export and obtain a fresh presigned EU R2 download URL once completed.",
+        "operationId": "getSiteCrawlExport",
+        "x-mcp-tool": "get_site_crawl_export",
+        "x-plan": "site_crawler_access",
+        "description": "Returns the current status, row count, file size and a fresh presigned EU R2 download URL for an export.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "project_id",
+                    "run_id",
+                    "export",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "project_id": {
+                      "type": "integer"
+                    },
+                    "run_id": {
+                      "type": "integer"
+                    },
+                    "export": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/webhooks": {
       "get": {
         "tags": [
@@ -14138,7 +16197,10 @@
                               "geo_audit_run.completed",
                               "geo_audit_alert.triggered",
                               "tracking_run.completed",
-                              "on_demand_batch.completed"
+                              "on_demand_batch.completed",
+                              "site_crawl.completed",
+                              "site_crawl.failed",
+                              "site_crawl.regression_detected"
                             ]
                           },
                           "target_url": {
@@ -14222,7 +16284,10 @@
                         "geo_audit_run.completed",
                         "geo_audit_alert.triggered",
                         "tracking_run.completed",
-                        "on_demand_batch.completed"
+                        "on_demand_batch.completed",
+                        "site_crawl.completed",
+                        "site_crawl.failed",
+                        "site_crawl.regression_detected"
                       ]
                     },
                     "target_url": {
@@ -14298,7 +16363,10 @@
                       "geo_audit_run.completed",
                       "geo_audit_alert.triggered",
                       "tracking_run.completed",
-                      "on_demand_batch.completed"
+                      "on_demand_batch.completed",
+                      "site_crawl.completed",
+                      "site_crawl.failed",
+                      "site_crawl.regression_detected"
                     ]
                   },
                   "target_url": {
@@ -14397,7 +16465,10 @@
                 "geo_audit_run.completed",
                 "geo_audit_alert.triggered",
                 "tracking_run.completed",
-                "on_demand_batch.completed"
+                "on_demand_batch.completed",
+                "site_crawl.completed",
+                "site_crawl.failed",
+                "site_crawl.regression_detected"
               ]
             }
           },
@@ -16275,6 +18346,9 @@
               "additional_owned_domains": {
                 "$ref": "#/components/schemas/AdditionalOwnedDomains"
               },
+              "owned_platform_paths": {
+                "$ref": "#/components/schemas/OwnedPlatformPaths"
+              },
               "industry": {
                 "description": "Industry as stored: one key as a string (e.g. SAAS), or an array of key strings when the project was created with a list or the in-app multi-select. Deliberately untyped so generated clients decode either shape"
               },
@@ -16598,6 +18672,13 @@
         },
         "description": "Other domains the brand owns (at most 10, each a website's own domain covering its subdomains), whose citations count as owned like the project website. Empty when none"
       },
+      "OwnedPlatformPaths": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The brand's own accounts on platforms many companies share (at most 10, host and path in lowercase, such as github.com/acme or medium.com/@acme), as in Brand channels > Other platforms. Links on that host under that path count as owned like the project website; the rest of the platform does not. Empty when none"
+      },
       "ProjectProfile": {
         "type": "object",
         "description": "The project name and profile, as PATCH /projects/{id} and the update_project MCP tool return them",
@@ -16606,6 +18687,7 @@
           "name",
           "matching_names",
           "additional_owned_domains",
+          "owned_platform_paths",
           "prompt_limit",
           "project_type"
         ],
@@ -16662,6 +18744,9 @@
           },
           "additional_owned_domains": {
             "$ref": "#/components/schemas/AdditionalOwnedDomains"
+          },
+          "owned_platform_paths": {
+            "$ref": "#/components/schemas/OwnedPlatformPaths"
           },
           "prompt_limit": {
             "type": "integer",
@@ -24512,7 +26597,7 @@
           "handle": {
             "type": "string",
             "nullable": true,
-            "description": "The handle, page id, store app id, subreddit or username"
+            "description": "The handle, page id, store app id, subreddit or username. A LinkedIn personal profile is in/<slug>, the key list_owned_media_citing_prompts takes"
           },
           "kind": {
             "type": "string",

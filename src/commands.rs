@@ -204,6 +204,7 @@ async fn run_api_command(client: &ApiClient, global: &GlobalArgs, command: Comma
         Command::GeoAudits { command } => run_geo_audits(client, global, command).await,
         Command::Webhooks { command } => run_webhooks(client, global, command).await,
         Command::OnDemand { command } => run_on_demand(client, global, command).await,
+        Command::Crawl { command } => run_crawl(client, global, command).await,
         Command::Account => print_response(
             client.get("/account", &Vec::new()).await?,
             global.output,
@@ -3036,6 +3037,491 @@ fn normalize_api_path(path: &str) -> Result<String> {
     } else {
         format!("/{path}")
     })
+}
+
+async fn run_crawl(client: &ApiClient, global: &GlobalArgs, command: CrawlCommand) -> Result<()> {
+    match command {
+        CrawlCommand::List { limit } => {
+            let mut query = project_query(client)?;
+            query.push_opt("limit", limit);
+            print_response(
+                client.get("/site_crawls", &query).await?,
+                global.output,
+                true,
+            )
+        }
+        CrawlCommand::Run(args) => {
+            let project_id = client.project_id()?;
+            let mut seed_urls: Option<Vec<String>> = None;
+            if let Some(file_path) = &args.urls {
+                let raw = fs::read_to_string(file_path)?;
+                let urls: Vec<String> = raw
+                    .lines()
+                    .map(str::trim)
+                    .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                    .map(str::to_owned)
+                    .collect();
+                seed_urls = Some(urls);
+            }
+            let body = compact_object(json!({
+                "project_id": project_id,
+                "start_url": args.start_url,
+                "mode": args.mode,
+                "max_urls": args.max_urls,
+                "max_depth": args.max_depth,
+                "max_rps": args.max_rps,
+                "adaptive_speed": args.adaptive_speed,
+                "respect_robots_txt": args.respect_robots_txt,
+                "capture_html_archive": args.capture_html_archive,
+                "user_agent": args.user_agent,
+                "virtual_robots_txt": args.virtual_robots_txt,
+                "seed_urls": seed_urls,
+            }));
+            let resp = client.post("/site_crawls", body).await?;
+            if !args.wait {
+                return print_response(resp, global.output, false);
+            }
+            let run_id = resp
+                .data
+                .get("run")
+                .and_then(|r| r.get("id"))
+                .and_then(Value::as_u64)
+                .map(|n| n.to_string())
+                .unwrap_or_else(|| "latest".to_owned());
+            loop {
+                let query = project_query(client)?;
+                let live = client
+                    .get(&format!("/site_crawls/{run_id}/live"), &query)
+                    .await?;
+                let status = live
+                    .data
+                    .get("status")
+                    .and_then(Value::as_str)
+                    .unwrap_or("crawling");
+                let crawled = live
+                    .data
+                    .get("urls_crawled")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+                let rps = live
+                    .data
+                    .get("current_rps")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0);
+                eprintln!("[crawl #{run_id}] status={status} urls={crawled} rps={rps:.1}");
+                if matches!(status, "completed" | "cancelled" | "failed") {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_secs(2)).await;
+            }
+            let query = project_query(client)?;
+            let summary = client
+                .get(&format!("/site_crawls/{run_id}"), &query)
+                .await?;
+            if let Some(rules) = &args.fail_on_regression {
+                check_crawl_regression_gate(&summary.data, rules)?;
+            }
+            print_response(summary, global.output, false)
+        }
+        CrawlCommand::Get {
+            id,
+            include_overview,
+            logs_days,
+        } => {
+            let mut query = project_query(client)?;
+            query.push_opt("include_overview", include_overview);
+            query.push_opt("logs_days", logs_days);
+            print_response(
+                client.get(&format!("/site_crawls/{id}"), &query).await?,
+                global.output,
+                false,
+            )
+        }
+        CrawlCommand::Control {
+            id,
+            action,
+            max_rps,
+            finalize_partial,
+        } => {
+            let project_id = client.project_id()?;
+            let body = compact_object(json!({
+                "project_id": project_id,
+                "action": action,
+                "max_rps": max_rps,
+                "finalize_partial": finalize_partial,
+            }));
+            print_response(
+                client
+                    .post(&format!("/site_crawls/{id}/control"), body)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        CrawlCommand::Live { id } => {
+            let query = project_query(client)?;
+            print_response(
+                client
+                    .get(&format!("/site_crawls/{id}/live"), &query)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        CrawlCommand::Watch { id, interval } => {
+            let secs = interval.max(1);
+            loop {
+                let query = project_query(client)?;
+                let resp = client
+                    .get(&format!("/site_crawls/{id}/live"), &query)
+                    .await?;
+                let done = matches!(
+                    resp.data
+                        .get("status")
+                        .and_then(Value::as_str)
+                        .unwrap_or("unknown"),
+                    "completed" | "cancelled" | "failed"
+                );
+                if io::stdout().is_terminal() {
+                    print!("\x1b[2J\x1b[H");
+                }
+                print_response(resp, global.output, false)?;
+                if done {
+                    return Ok(());
+                }
+                tokio::select! {
+                    _ = tokio::signal::ctrl_c() => return Ok(()),
+                    _ = tokio::time::sleep(Duration::from_secs(secs)) => {}
+                }
+            }
+        }
+        CrawlCommand::Compare {
+            id,
+            base_run_id,
+            sample_limit,
+        } => {
+            let mut query = project_query(client)?;
+            query.push_opt("base_run_id", base_run_id);
+            query.push_opt("sample_limit", sample_limit);
+            print_response(
+                client
+                    .get(&format!("/site_crawls/{id}/compare"), &query)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        CrawlCommand::Issues {
+            id,
+            compare_run_id,
+            issue_code,
+            state,
+            logs_days,
+            limit,
+            offset,
+        } => {
+            let mut query = project_query(client)?;
+            query.push_opt("compare_run_id", compare_run_id);
+            query.push_opt("issue_code", issue_code);
+            query.push_opt("state", state);
+            query.push_opt("logs_days", logs_days);
+            query.push_opt("limit", limit);
+            query.push_opt("offset", offset);
+            print_response(
+                client
+                    .get(&format!("/site_crawls/{id}/issues"), &query)
+                    .await?,
+                global.output,
+                true,
+            )
+        }
+        CrawlCommand::Structure {
+            id,
+            section,
+            logs_days,
+            limit,
+            offset,
+        } => {
+            let mut query = project_query(client)?;
+            query.push_opt("section", section);
+            query.push_opt("logs_days", logs_days);
+            query.push_opt("limit", limit);
+            query.push_opt("offset", offset);
+            print_response(
+                client
+                    .get(&format!("/site_crawls/{id}/structure"), &query)
+                    .await?,
+                global.output,
+                true,
+            )
+        }
+        CrawlCommand::Query(args) => {
+            let project_id = client.project_id()?;
+            let body = compact_object(json!({
+                "project_id": project_id,
+                "preset": args.preset,
+                "nl_query": args.nl_query,
+                "search": args.search,
+                "dimension_id": args.dimension_id,
+                "segment": args.segment,
+                "sort": args.sort,
+                "direction": args.direction,
+                "limit": args.limit,
+                "offset": args.offset,
+                "logs_days": args.logs_days,
+            }));
+            print_response(
+                client
+                    .post(&format!("/site_crawls/{}/urls/query", args.id), body)
+                    .await?,
+                global.output,
+                true,
+            )
+        }
+        CrawlCommand::Inspect {
+            id,
+            url_id,
+            url,
+            path,
+            logs_days,
+        } => {
+            let mut query = project_query(client)?;
+            query.push_opt("url_id", url_id);
+            query.push_opt("url", url);
+            query.push_opt("path", path);
+            query.push_opt("logs_days", logs_days);
+            print_response(
+                client
+                    .get(&format!("/site_crawls/{id}/url"), &query)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        CrawlCommand::Segments {
+            id,
+            dimension_id,
+            logs_days,
+        } => {
+            let mut query = project_query(client)?;
+            query.push_opt("dimension_id", dimension_id);
+            query.push_opt("logs_days", logs_days);
+            print_response(
+                client
+                    .get(&format!("/site_crawls/{id}/segments"), &query)
+                    .await?,
+                global.output,
+                true,
+            )
+        }
+        CrawlCommand::LogsJoin {
+            id,
+            logs_days,
+            sample_limit,
+        } => {
+            let mut query = project_query(client)?;
+            query.push_opt("logs_days", logs_days);
+            query.push_opt("sample_limit", sample_limit);
+            print_response(
+                client
+                    .get(&format!("/site_crawls/{id}/logs_join"), &query)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        CrawlCommand::Inlinks {
+            id,
+            url_id,
+            path,
+            limit,
+            offset,
+        } => {
+            let mut query = project_query(client)?;
+            query.push_opt("url_id", url_id);
+            query.push_opt("path", path);
+            query.push_opt("limit", limit);
+            query.push_opt("offset", offset);
+            print_response(
+                client
+                    .get(&format!("/site_crawls/{id}/inlinks"), &query)
+                    .await?,
+                global.output,
+                true,
+            )
+        }
+        CrawlCommand::PageContent {
+            id,
+            url_id,
+            path,
+            content_format,
+            max_chars,
+            compare_run_id,
+        } => {
+            let mut query = project_query(client)?;
+            query.push_opt("url_id", url_id);
+            query.push_opt("path", path);
+            query.push_opt("content_format", content_format);
+            query.push_opt("max_chars", max_chars);
+            query.push_opt("compare_run_id", compare_run_id);
+            print_response(
+                client
+                    .get(&format!("/site_crawls/{id}/page_content"), &query)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        CrawlCommand::Extractions { command } => match command {
+            CrawlExtractionsCommand::List => {
+                let query = project_query(client)?;
+                print_response(
+                    client.get("/site_crawl_extractions", &query).await?,
+                    global.output,
+                    true,
+                )
+            }
+            CrawlExtractionsCommand::Create {
+                name,
+                slug,
+                extractor_type,
+                expression,
+                attribute_name,
+                group_index,
+            } => {
+                let project_id = client.project_id()?;
+                let body = compact_object(json!({
+                    "project_id": project_id,
+                    "name": name,
+                    "slug": slug,
+                    "extractor_type": extractor_type,
+                    "expression": expression,
+                    "attribute_name": attribute_name,
+                    "group_index": group_index,
+                }));
+                print_response(
+                    client.post("/site_crawl_extractions", body).await?,
+                    global.output,
+                    false,
+                )
+            }
+            CrawlExtractionsCommand::Delete { id, yes } => {
+                confirm_delete(&format!("site crawl extraction {id}"), yes)?;
+                let query = project_query(client)?;
+                print_response(
+                    client
+                        .delete(&format!("/site_crawl_extractions/{id}"), &query)
+                        .await?,
+                    global.output,
+                    false,
+                )
+            }
+            CrawlExtractionsCommand::Run { id } => {
+                let project_id = client.project_id()?;
+                print_response(
+                    client
+                        .post(
+                            &format!("/site_crawls/{id}/extractions/run"),
+                            json!({ "project_id": project_id }),
+                        )
+                        .await?,
+                    global.output,
+                    false,
+                )
+            }
+        },
+        CrawlCommand::Export(args) => {
+            let project_id = client.project_id()?;
+            let body = compact_object(json!({
+                "project_id": project_id,
+                "dataset": args.dataset,
+                "file_format": args.file_format,
+                "preset": args.preset,
+                "search": args.search,
+                "inline": args.inline,
+            }));
+            print_response(
+                client
+                    .post(&format!("/site_crawls/{}/exports", args.id), body)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        CrawlCommand::ExportStatus { id, export_id } => {
+            let query = project_query(client)?;
+            print_response(
+                client
+                    .get(&format!("/site_crawls/{id}/exports/{export_id}"), &query)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+    }
+}
+
+fn check_crawl_regression_gate(payload: &Value, rules: &str) -> Result<()> {
+    let run = payload.get("run").unwrap_or(payload);
+    let idx = run
+        .get("urls_indexable")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0);
+    let ai_ok = run
+        .get("urls_ai_search_accessible")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0);
+    let ai_blocked = (idx - ai_ok).max(0.0);
+    let health = run
+        .get("health_score")
+        .and_then(Value::as_f64)
+        .unwrap_or(100.0);
+    let indexable_pct = run
+        .get("indexable_pct")
+        .and_then(Value::as_f64)
+        .unwrap_or(100.0);
+
+    for raw in rules.split(',').map(str::trim).filter(|r| !r.is_empty()) {
+        if let Some((metric, thresh)) = raw.split_once('>') {
+            let limit: f64 = thresh
+                .trim()
+                .trim_end_matches('%')
+                .parse()
+                .map_err(|_| CliError::Usage(format!("Invalid regression threshold: {raw}")))?;
+            let actual = match metric.trim() {
+                "ai_search_blocked" => ai_blocked,
+                "errors_count" => run
+                    .get("errors_count")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0),
+                _ => continue,
+            };
+            if actual > limit {
+                return Err(CliError::Usage(format!(
+                    "Regression gate failed: {}={actual} > {limit}",
+                    metric.trim()
+                )));
+            }
+        } else if let Some((metric, thresh)) = raw.split_once('<') {
+            let limit: f64 = thresh
+                .trim()
+                .trim_end_matches('%')
+                .parse()
+                .map_err(|_| CliError::Usage(format!("Invalid regression threshold: {raw}")))?;
+            let actual = match metric.trim() {
+                "health_score" => health,
+                "indexable_pct" => indexable_pct,
+                _ => continue,
+            };
+            if actual < limit {
+                return Err(CliError::Usage(format!(
+                    "Regression gate failed: {}={actual} < {limit}",
+                    metric.trim()
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
