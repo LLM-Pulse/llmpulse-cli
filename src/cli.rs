@@ -2278,11 +2278,13 @@ pub enum CrawlCommand {
         #[arg(long)]
         offset: Option<u32>,
     },
-    /// Inspect site technical structure reports (robots, query_params, sitemaps, canonicals, redirects, duplicates, js_parity).
+    /// Inspect site technical structure reports (robots, query_params, sitemaps, canonicals, redirects, hreflang, duplicates, js_parity).
     Structure {
         id: String,
-        #[arg(long, value_parser = ["robots", "query_params", "sitemaps", "canonicals", "redirects", "duplicates", "js_parity"])]
+        #[arg(long, value_parser = ["robots", "query_params", "sitemaps", "canonicals", "redirects", "hreflang", "duplicates", "js_parity"])]
         section: Option<String>,
+        #[arg(long)]
+        compare_run_id: Option<String>,
         #[arg(long)]
         logs_days: Option<u32>,
         #[arg(long)]
@@ -2393,8 +2395,28 @@ pub struct CrawlStartArgs {
 #[derive(Clone, Debug, Args)]
 pub struct CrawlQueryArgs {
     pub id: String,
-    #[arg(long, value_parser = ["ai_blocked", "non_indexable", "crawl_waste", "orphans_in_logs", "ai_cited", "slow_pages"])]
+    #[arg(long, value_parser = [
+        "ai_blocked",
+        "ai_training_blocked",
+        "crawl_waste",
+        "non_indexable",
+        "indexable",
+        "js_parity_gaps",
+        "broken_4xx_5xx",
+        "redirect_chains",
+        "duplicate_titles",
+        "duplicate_content",
+        "thin_content",
+        "robots_blocked",
+        "slow_pages",
+        "orphans",
+        "orphans_in_logs",
+        "ai_cited",
+        "high_value_deep"
+    ])]
     pub preset: Option<String>,
+    #[arg(long)]
+    pub issue_code: Option<String>,
     #[arg(long)]
     pub nl_query: Option<String>,
     #[arg(long)]
@@ -2447,14 +2469,22 @@ pub enum CrawlExtractionsCommand {
 #[derive(Clone, Debug, Args)]
 pub struct CrawlExportArgs {
     pub id: String,
-    #[arg(long, value_parser = ["urls", "logs_join", "inlinks", "issues"])]
+    #[arg(long, value_parser = ["urls", "logs_join", "inlinks", "issues", "hreflang"])]
     pub dataset: Option<String>,
     #[arg(long, value_parser = ["parquet", "csv.gz"])]
     pub file_format: Option<String>,
     #[arg(long)]
     pub preset: Option<String>,
     #[arg(long)]
+    pub issue_code: Option<String>,
+    #[arg(long)]
     pub search: Option<String>,
+    #[arg(long)]
+    pub dimension_id: Option<u64>,
+    #[arg(long)]
+    pub segment: Option<String>,
+    #[arg(long)]
+    pub include_extractions: Option<bool>,
     #[arg(long)]
     pub inline: Option<bool>,
 }

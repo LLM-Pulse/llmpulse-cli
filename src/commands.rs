@@ -3238,12 +3238,14 @@ async fn run_crawl(client: &ApiClient, global: &GlobalArgs, command: CrawlComman
         CrawlCommand::Structure {
             id,
             section,
+            compare_run_id,
             logs_days,
             limit,
             offset,
         } => {
             let mut query = project_query(client)?;
             query.push_opt("section", section);
+            query.push_opt("compare_run_id", compare_run_id);
             query.push_opt("logs_days", logs_days);
             query.push_opt("limit", limit);
             query.push_opt("offset", offset);
@@ -3260,6 +3262,7 @@ async fn run_crawl(client: &ApiClient, global: &GlobalArgs, command: CrawlComman
             let body = compact_object(json!({
                 "project_id": project_id,
                 "preset": args.preset,
+                "issue_code": args.issue_code,
                 "nl_query": args.nl_query,
                 "search": args.search,
                 "dimension_id": args.dimension_id,
@@ -3437,7 +3440,11 @@ async fn run_crawl(client: &ApiClient, global: &GlobalArgs, command: CrawlComman
                 "dataset": args.dataset,
                 "file_format": args.file_format,
                 "preset": args.preset,
+                "issue_code": args.issue_code,
                 "search": args.search,
+                "dimension_id": args.dimension_id,
+                "segment": args.segment,
+                "include_extractions": args.include_extractions,
                 "inline": args.inline,
             }));
             print_response(

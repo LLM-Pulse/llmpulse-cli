@@ -3,7 +3,7 @@
   "info": {
     "title": "LLM Pulse API",
     "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access, fact_check_plan or on_demand_access), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.122.0",
+    "version": "1.123.0",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -14645,6 +14645,12 @@
                     "deltas": {
                       "type": "object"
                     },
+                    "transitions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
                     "status_transitions": {
                       "type": "array",
                       "items": {
@@ -14668,7 +14674,7 @@
                       "nullable": true
                     },
                     "query_ms": {
-                      "type": "integer",
+                      "type": "number",
                       "nullable": true
                     },
                     "request_id": {
@@ -14826,7 +14832,7 @@
           "Site Crawler"
         ],
         "summary": "Get Site Crawler structure report",
-        "x-llms-description": "Inspect technical site structure across 7 sections (robots, query_params, sitemaps, canonicals, redirects, duplicates, js_parity) with flat/CSV support.",
+        "x-llms-description": "Inspect technical site structure across 8 sections (robots, query_params, sitemaps, canonicals, redirects, duplicates, hreflang, js_parity) with flat/CSV support.",
         "operationId": "getSiteCrawlStructure",
         "x-mcp-tool": "get_site_crawl_structure",
         "x-plan": "site_crawler_access",
@@ -14855,9 +14861,17 @@
                 "canonicals",
                 "redirects",
                 "duplicates",
+                "hreflang",
                 "js_parity"
               ],
               "default": "robots"
+            }
+          },
+          {
+            "name": "compare_run_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -14924,6 +14938,27 @@
                     },
                     "robots_diff": {
                       "type": "object",
+                      "nullable": true
+                    },
+                    "languages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "nullable": true
+                    },
+                    "near_clusters": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "nullable": true
+                    },
+                    "sampled_items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
                       "nullable": true
                     },
                     "total": {
@@ -14996,13 +15031,26 @@
                     "type": "string",
                     "enum": [
                       "ai_blocked",
-                      "non_indexable",
+                      "ai_training_blocked",
                       "crawl_waste",
+                      "non_indexable",
+                      "indexable",
+                      "js_parity_gaps",
+                      "broken_4xx_5xx",
+                      "redirect_chains",
+                      "duplicate_titles",
+                      "duplicate_content",
+                      "thin_content",
+                      "robots_blocked",
+                      "slow_pages",
+                      "orphans",
                       "orphans_in_logs",
                       "ai_cited",
-                      "slow_pages",
                       "high_value_deep"
                     ]
+                  },
+                  "issue_code": {
+                    "type": "string"
                   },
                   "nl_query": {
                     "type": "string"
@@ -15085,13 +15133,13 @@
                       "type": "integer"
                     },
                     "query_ms": {
-                      "type": "integer",
+                      "type": "number",
                       "nullable": true
                     },
                     "compiled_filters": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "type": "string"
                       }
                     },
                     "data": {
@@ -15218,6 +15266,14 @@
                     },
                     "has_html_archive": {
                       "type": "boolean"
+                    },
+                    "js_parity": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "crux": {
+                      "type": "object",
+                      "nullable": true
                     },
                     "request_id": {
                       "type": "string"
@@ -15507,6 +15563,12 @@
                     },
                     "total": {
                       "type": "integer"
+                    },
+                    "total_inlinks_unique": {
+                      "type": "integer"
+                    },
+                    "is_capped_sample": {
+                      "type": "boolean"
                     },
                     "data": {
                       "type": "array",
@@ -15910,6 +15972,9 @@
                     "matches_extracted": {
                       "type": "integer"
                     },
+                    "matches_by_slug": {
+                      "type": "object"
+                    },
                     "rows_written": {
                       "type": "integer"
                     },
@@ -15940,7 +16005,7 @@
           "Site Crawler"
         ],
         "summary": "Create a Site Crawler bulk export",
-        "x-llms-description": "Generate a bulk Parquet or gzipped CSV export (urls, logs_join, inlinks, or issues) in DuckDB and upload it to EU R2 with a presigned download URL.",
+        "x-llms-description": "Generate a bulk Parquet or gzipped CSV export (urls, logs_join, inlinks, issues, or hreflang) in DuckDB and upload it to EU R2 with a presigned download URL.",
         "operationId": "createSiteCrawlExport",
         "x-mcp-tool": "create_site_crawl_export",
         "x-plan": "site_crawler_access",
@@ -15975,7 +16040,8 @@
                       "urls",
                       "logs_join",
                       "inlinks",
-                      "issues"
+                      "issues",
+                      "hreflang"
                     ],
                     "default": "urls"
                   },
@@ -15997,9 +16063,37 @@
                     }
                   },
                   "preset": {
+                    "type": "string",
+                    "enum": [
+                      "ai_blocked",
+                      "ai_training_blocked",
+                      "crawl_waste",
+                      "non_indexable",
+                      "indexable",
+                      "js_parity_gaps",
+                      "broken_4xx_5xx",
+                      "redirect_chains",
+                      "duplicate_titles",
+                      "duplicate_content",
+                      "thin_content",
+                      "robots_blocked",
+                      "slow_pages",
+                      "orphans",
+                      "orphans_in_logs",
+                      "ai_cited",
+                      "high_value_deep"
+                    ]
+                  },
+                  "issue_code": {
                     "type": "string"
                   },
                   "search": {
+                    "type": "string"
+                  },
+                  "dimension_id": {
+                    "type": "integer"
+                  },
+                  "segment": {
                     "type": "string"
                   },
                   "select": {
@@ -16007,6 +16101,10 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "include_extractions": {
+                    "type": "boolean",
+                    "default": false
                   },
                   "inline": {
                     "type": "boolean",
