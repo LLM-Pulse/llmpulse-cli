@@ -916,12 +916,44 @@ async fn run_fact_check(
 ) -> Result<()> {
     let mut query = project_query(client)?;
     match command {
+        FactCheckCommand::Runs {
+            mode,
+            status,
+            fact_sheet_id,
+        } => {
+            query.push_opt("mode", mode);
+            query.push_opt("status", status);
+            query.push_opt("fact_sheet_id", fact_sheet_id);
+            list_get(client, global, "/fact_check/runs", query).await
+        }
+        FactCheckCommand::Launch {
+            mode,
+            fact_sheet_id,
+            refresh_facts,
+        } => {
+            let mut body = serde_json::Map::new();
+            body.insert("project_id".to_string(), json!(client.project_id()?));
+            if let Some(m) = mode {
+                body.insert("mode".to_string(), json!(m));
+            }
+            if let Some(id) = fact_sheet_id {
+                body.insert("fact_sheet_id".to_string(), json!(id));
+            }
+            if refresh_facts {
+                body.insert("refresh_facts".to_string(), json!(true));
+            }
+            print_response(
+                client.post("/fact_check/runs", Value::Object(body)).await?,
+                global.output,
+                false,
+            )
+        }
         FactCheckCommand::Summary {
-            dates,
+            run_id,
             model,
             fact_sheet_id,
         } => {
-            add_dates(&mut query, &dates, true);
+            query.push_opt("run_id", run_id);
             query.push_opt("model", model);
             query.push_opt("fact_sheet_id", fact_sheet_id);
             print_response(
@@ -931,23 +963,19 @@ async fn run_fact_check(
             )
         }
         FactCheckCommand::Findings(args) => {
-            add_dates(&mut query, &args.dates, true);
+            query.push_opt("run_id", args.run_id);
             query.push_opt("status", args.status);
             query.push_opt("model", args.model);
-            query.push_opt("fixed", args.fixed);
             query.push_opt("fact_sheet_id", args.fact_sheet_id);
             list_get(client, global, "/fact_check/findings", query).await
         }
-        FactCheckCommand::Finding { id, dates } => {
-            add_dates(&mut query, &dates, true);
-            print_response(
-                client
-                    .get(&format!("/fact_check/findings/{id}"), &query)
-                    .await?,
-                global.output,
-                false,
-            )
-        }
+        FactCheckCommand::Finding { id } => print_response(
+            client
+                .get(&format!("/fact_check/findings/{id}"), &query)
+                .await?,
+            global.output,
+            false,
+        ),
         FactCheckCommand::Facts {
             status,
             fact_sheet_id,

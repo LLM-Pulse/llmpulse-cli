@@ -774,8 +774,9 @@ pub enum BingWebmasterCommand {
 
 #[derive(Debug, Args)]
 pub struct FactCheckFindingsArgs {
-    #[command(flatten)]
-    pub dates: DateArgs,
+    /// Read a specific Fact Check run id. Omit for the latest completed run.
+    #[arg(long)]
+    pub run_id: Option<u64>,
     /// Only the findings of one fact sheet. Omit for the website facts.
     #[arg(long)]
     pub fact_sheet_id: Option<u64>,
@@ -785,17 +786,39 @@ pub struct FactCheckFindingsArgs {
     /// Only the answers of one AI model.
     #[arg(long)]
     pub model: Option<String>,
-    /// true: only findings marked fixed; false: only the others. Omit for both.
-    #[arg(long)]
-    pub fixed: Option<bool>,
 }
 
 #[derive(Debug, Subcommand)]
 pub enum FactCheckCommand {
-    /// Accuracy over the range, its trend per tracking period and the findings by status.
+    /// List on-demand Fact Check runs (most recent first) and monthly run quota.
+    Runs {
+        /// website or fact_sheet.
+        #[arg(long)]
+        mode: Option<String>,
+        /// pending, processing, completed or failed.
+        #[arg(long)]
+        status: Option<String>,
+        /// Filter runs for one fact sheet.
+        #[arg(long)]
+        fact_sheet_id: Option<u64>,
+    },
+    /// Launch an on-demand real-time Fact Check run (spends 1 monthly run).
+    Launch {
+        /// website (default) or fact_sheet.
+        #[arg(long)]
+        mode: Option<String>,
+        /// Required when --mode fact_sheet.
+        #[arg(long)]
+        fact_sheet_id: Option<u64>,
+        /// Force re-reading facts from the brand's website in website mode.
+        #[arg(long)]
+        refresh_facts: bool,
+    },
+    /// Summary of the latest completed Fact Check run (or a specific run_id / fact_sheet_id).
     Summary {
-        #[command(flatten)]
-        dates: DateArgs,
+        /// Read a specific Fact Check run id. Omit for the latest completed run.
+        #[arg(long)]
+        run_id: Option<u64>,
         /// Only the answers of one AI model.
         #[arg(long)]
         model: Option<String>,
@@ -803,14 +826,10 @@ pub enum FactCheckCommand {
         #[arg(long)]
         fact_sheet_id: Option<u64>,
     },
-    /// Findings with answers in the range, the most serious and most repeated first.
+    /// Findings from the latest completed run (or run_id / fact_sheet_id), most serious first.
     Findings(FactCheckFindingsArgs),
-    /// One finding: the truth, example answers, the pages that state it and the effect of a fix.
-    Finding {
-        id: u64,
-        #[command(flatten)]
-        dates: DateArgs,
-    },
+    /// One finding: the truth, example answers and the cited pages that state it.
+    Finding { id: u64 },
     /// The facts AI answers are checked against.
     Facts {
         /// active, conflict or off. Omit for all three.
@@ -820,7 +839,7 @@ pub enum FactCheckCommand {
         #[arg(long)]
         fact_sheet_id: Option<u64>,
     },
-    /// Fact sheets: facts the team set for a period or a document, each checked on its own collection.
+    /// Custom fact sheets: facts the team set for a subject, optionally scoped to one collection.
     Sheets {
         /// draft, active or archived. Omit for all three.
         #[arg(long)]

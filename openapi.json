@@ -3,7 +3,7 @@
   "info": {
     "title": "LLM Pulse API",
     "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access, fact_check_plan or on_demand_access), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.125.0",
+    "version": "1.126.0",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -8462,14 +8462,140 @@
         }
       }
     },
+    "/fact_check/runs": {
+      "get": {
+        "tags": [
+          "Fact Check"
+        ],
+        "summary": "List Fact Check runs (Scale plan or above)",
+        "x-llms-description": "List on-demand Fact Check runs of a project (most recent first) and the account monthly run quota (Scale plan or above).",
+        "description": "Lists on-demand Fact Check runs of a project, most recent first, together with the account's monthly Fact Check run quota (shared across all projects; omitted for project-scoped API keys). Each run samples up to 300 recent brand-mentioning AI answers (last 30 days) and checks them in real time against either the brand's website facts (mode website) or a custom fact sheet (mode fact_sheet). Failed runs and admin runs do not count against the monthly allowance. Requires the Scale plan or above: otherwise ERR_PLAN_REQUIRED. Not available on a white-label portal domain (ERR_INTEGRATION_UNAVAILABLE).",
+        "operationId": "listFactCheckRuns",
+        "x-mcp-tool": "list_fact_check_runs",
+        "x-plan": "fact_check_plan",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "website",
+                "fact_sheet"
+              ]
+            },
+            "description": "Filter by launch mode (website or fact_sheet)."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "processing",
+                "completed",
+                "failed"
+              ]
+            },
+            "description": "Filter by run status."
+          },
+          {
+            "$ref": "#/components/parameters/FactCheckSheetId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated Fact Check runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactCheckRunsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Fact Check"
+        ],
+        "summary": "Launch a Fact Check run (Scale plan or above)",
+        "x-llms-description": "Launch an on-demand real-time Fact Check run (website facts or custom fact sheet) spending 1 monthly run (Scale plan or above, read/write key).",
+        "description": "Launches an on-demand real-time Fact Check run for a project, sampling up to 300 recent brand-mentioning AI answers from the last 30 days (prioritizing brand prompts). Choose mode website (default) to check against facts read from the brand's website, or mode fact_sheet with fact_sheet_id to check against a custom fact sheet. Spends 1 run from the account's monthly Fact Check run allowance (shared across all projects; failed runs do not count). Typically completes in 2 to 4 minutes; poll GET /fact_check/runs until status is completed. Requires a read and write API key and the Scale plan or above.",
+        "operationId": "launchFactCheck",
+        "x-mcp-tool": "launch_fact_check",
+        "x-plan": "fact_check_plan",
+        "x-write": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactCheckRunLaunchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Fact Check run launched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactCheckRunLaunchResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
     "/fact_check/summary": {
       "get": {
         "tags": [
           "Fact Check"
         ],
         "summary": "Fact Check summary (Scale plan or above)",
-        "x-llms-description": "Fact Check accuracy of a project over a date range: the share of checked AI answers with no confirmed error about the brand, its trend per tracking period, and the findings by status (Scale plan or above).",
-        "description": "Whether Fact Check is on for the project and, over the window, the accuracy: the percentage of checked AI answers that hold no confirmed error about the brand (null until an answer was checked), with answers_checked and answers_with_error, and the accuracy per tracking period (accuracy_series, granularity day, week or month from the account tracking cadence). findings counts the findings with answers in the window by status: confirmed errors, partly_true claims (true only for some plans or cases, counted against nothing) and not_error (reviewed as correct); pages_stating_errors counts the cited pages that state a confirmed error. Fact Check reads facts from the brand's own website and checks AI answers against them; a second pass against the live site confirms each error before it counts. first_results_at is null until the first check finished, and first_check counts its progress; answers_waiting and findings_verifying count the work still queued. Those three cover the fact sheet named by fact_sheet_id, or the checks against the website without it, whatever the window or model; model narrows every other count to one AI model. With enabled false (Fact Check is off for the project) every count is zero and accuracy null. fact_sheet_id reads one fact sheet (GET /fact_check/sheets) instead of the checks against the website: every count is that sheet's, fact_sheet names it, and facts_status, facts_refreshed_at and first_results_at, which describe the website, are null. Requires the Scale plan or above: otherwise ERR_PLAN_REQUIRED. Not available on a white-label portal domain (ERR_INTEGRATION_UNAVAILABLE).",
+        "x-llms-description": "Fact Check summary for the latest completed run (or a specific run_id / fact_sheet_id): accuracy, findings by status, cited pages, diff vs previous run, and monthly run quota (Scale plan or above).",
+        "description": "Summary of the latest completed Fact Check run of a project (or a specific run via run_id, or the latest completed run for a custom fact sheet via fact_sheet_id): accuracy (percentage of checked AI answers holding no confirmed error, null until a run completes), answers_checked, answers_with_error, findings by status (confirmed, partly_true, not_error), pages_stating_errors, diff against the previous completed run of the same mode and fact sheet (new, persists, resolved, accuracy_delta), any currently executing in_flight_run, and the account monthly quota. model narrows accuracy and finding counts to one AI model. Requires the Scale plan or above: otherwise ERR_PLAN_REQUIRED. Not available on a white-label portal domain (ERR_INTEGRATION_UNAVAILABLE).",
         "operationId": "getFactCheckSummary",
         "x-mcp-tool": "get_fact_check_summary",
         "x-plan": "fact_check_plan",
@@ -8478,16 +8604,10 @@
             "$ref": "#/components/parameters/ProjectId"
           },
           {
+            "$ref": "#/components/parameters/FactCheckRunId"
+          },
+          {
             "$ref": "#/components/parameters/FactCheckSheetId"
-          },
-          {
-            "$ref": "#/components/parameters/FactCheckRange"
-          },
-          {
-            "$ref": "#/components/parameters/FactCheckFrom"
-          },
-          {
-            "$ref": "#/components/parameters/FactCheckTo"
           },
           {
             "$ref": "#/components/parameters/Model"
@@ -8525,8 +8645,8 @@
           "Fact Check"
         ],
         "summary": "List Fact Check findings (Scale plan or above)",
-        "x-llms-description": "Fact Check findings of a project: wrong statements AI answers make about the brand, with the truth, severity, answers that repeat each one and their share, ranked and paginated; filter by status, model and fixed (Scale plan or above).",
-        "description": "The findings with answers in the window: wrong statements AI answers make about the brand, each grouping every answer that repeats it. Each row carries the title (what the answers say), the truth (from the brand's facts), topic, severity (high for pricing, plans and policies, medium for product and coverage, low otherwise), answers in the window, share (percentage of the answers checked in the window that repeat it), last_seen_at, fixed_at (when someone marked its source fixed in the app), own_site (a page of the brand's own site states it, so the fix is on that site), fact_id and app_url. status confirmed (default) lists the errors a second pass against the live site confirmed; partly_true lists claims true only for some plans or cases; not_error lists the ones reviewed as correct. The most serious come first, then the most repeated. fixed=true or false keeps only the findings marked fixed or not; model keeps only the answers of one AI model, for answers and share alike. A finding whose fact the brand's team turned off is left out. fact_sheet_id lists one fact sheet's findings (GET /fact_check/sheets) instead of the checks against the website; a fact sheet's findings are always high severity. Empty, with enabled false, when Fact Check is off for the project. Requires the Scale plan or above.",
+        "x-llms-description": "Fact Check findings for the latest completed run (or run_id / fact_sheet_id): wrong statements AI answers make about the brand, with truth, severity, diff_status, answers and share (Scale plan or above).",
+        "description": "Lists findings from the latest completed Fact Check run (or a specific run_id, or the latest completed run for fact_sheet_id), ranked most serious first (pricing, plans, policies), then most repeated. Each row includes title (what the AI answers say), truth (from the brand's facts), topic, severity, status, diff_status (new or persists vs the previous completed run), answers, share, last_seen_at, own_site (a page of the brand's own site states it), fact_id and app_url. Filter by status (confirmed default, partly_true, not_error) and model. A finding whose fact the brand's team turned off is omitted. Requires the Scale plan or above.",
         "operationId": "listFactCheckFindings",
         "x-mcp-tool": "list_fact_check_findings",
         "x-plan": "fact_check_plan",
@@ -8535,16 +8655,10 @@
             "$ref": "#/components/parameters/ProjectId"
           },
           {
+            "$ref": "#/components/parameters/FactCheckRunId"
+          },
+          {
             "$ref": "#/components/parameters/FactCheckSheetId"
-          },
-          {
-            "$ref": "#/components/parameters/FactCheckRange"
-          },
-          {
-            "$ref": "#/components/parameters/FactCheckFrom"
-          },
-          {
-            "$ref": "#/components/parameters/FactCheckTo"
           },
           {
             "name": "status",
@@ -8562,14 +8676,6 @@
           },
           {
             "$ref": "#/components/parameters/Model"
-          },
-          {
-            "name": "fixed",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            },
-            "description": "true: only findings marked fixed; false: only those not marked fixed. Omit for both."
           },
           {
             "$ref": "#/components/parameters/Page"
@@ -8613,8 +8719,8 @@
           "Fact Check"
         ],
         "summary": "Get a Fact Check finding (Scale plan or above)",
-        "x-llms-description": "One Fact Check finding: the wrong claim, the truth and the fact it contradicts, example answers, answers per model, the cited pages that state it and what to do about each, its trend and the effect of a fix (Scale plan or above).",
-        "description": "One finding from GET /fact_check/findings: title (what AI answers say), truth, explanation (why it is wrong) with the evidence quote and URL from the brand's site, the fact it contradicts, answers in the window that repeat it and their share of the answers checked, answers per AI model and the five latest example answers (claim, quote, prompt, model, app_url), all time. pages lists the cited pages that state the error, each with its verdict, quote, ownership (owned, competitor or third_party) and action (update_page, request_correction or publish_correction); pages_checked is false while they are still being read. series is the share per tracking period over the window, and fix_impact, once the finding is marked fixed, compares how often answers repeated it in the 30 days before the fix and since (share null when no answer was checked in that span). series is empty and fix_impact null for a not_error finding. A fact sheet's finding is read with that sheet's results, and fact_sheet names the sheet (null for a finding of the checks against the website). An id the project does not show, or any id while Fact Check is off, returns 404 ERR_NOT_FOUND. Requires the Scale plan or above.",
+        "x-llms-description": "One Fact Check finding: the wrong claim, the truth and the fact it contradicts, diff_status, example answers, answers per model, and the cited pages that state it (Scale plan or above).",
+        "description": "One finding from GET /fact_check/findings: title (what AI answers say), truth, plain-text explanation (why it is wrong) with evidence quote and URL from the brand's site, the fact it contradicts, diff_status vs the previous completed run, answers in the run and share, answers per AI model, up to five example answers (claim, quote, prompt, model, app_url), and cited pages stating the error with ownership and recommended action (update_page, request_correction or publish_correction). An id the project does not show returns 404 ERR_NOT_FOUND. Requires the Scale plan or above.",
         "operationId": "getFactCheckFinding",
         "x-mcp-tool": "get_fact_check_finding",
         "x-plan": "fact_check_plan",
@@ -8630,15 +8736,6 @@
           },
           {
             "$ref": "#/components/parameters/ProjectId"
-          },
-          {
-            "$ref": "#/components/parameters/FactCheckRange"
-          },
-          {
-            "$ref": "#/components/parameters/FactCheckFrom"
-          },
-          {
-            "$ref": "#/components/parameters/FactCheckTo"
           }
         ],
         "responses": {
@@ -8674,7 +8771,7 @@
         ],
         "summary": "List Fact Check facts (Scale plan or above)",
         "x-llms-description": "The facts Fact Check checks AI answers against: statements read from the brand's website or set by its team, with their status (active, conflict or off), topic and source (Scale plan or above).",
-        "description": "The facts Fact Check checks AI answers against: statements about the brand read from its own website, or set by the brand's team (team true; origin customer_edit when reworded, with the site's wording in original_statement, manual when added by hand, customer_choice when the team picked a side), each with its topic, source_url and observed_on. status active facts are in use; conflict facts are what the site says against itself or against the team's fact, grouped by conflict_key, waiting for the team to pick the true one in the app; off facts were turned off by the team and are never used until turned back on. Omit status for all three. facts_status says whether the site is being read (building), was read (ready) or the last read failed, and facts_refreshed_at when it was last read; at most max_facts facts are active. fact_sheet_id lists one fact sheet's facts instead (GET /fact_check/sheets), each with its period when it has one; facts_status and facts_refreshed_at are null then. Empty, with enabled false, when Fact Check is off for the project. Requires the Scale plan or above.",
+        "description": "The facts Fact Check checks AI answers against: statements about the brand read from its own website, or set by the brand's team (team true; origin customer_edit when reworded, with the site's wording in original_statement, manual when added by hand, customer_choice when the team picked a side), each with its topic, source_url and observed_on. status active facts are in use; conflict facts are what the site says against itself or against the team's fact, grouped by conflict_key, waiting for the team to pick the true one in the app; off facts were turned off by the team and are never used until turned back on. Omit status for all three. facts_status says whether the site is being read (building), was read (ready) or the last read failed, and facts_refreshed_at when it was last read; at most max_facts facts are active. fact_sheet_id lists one fact sheet's facts instead (GET /fact_check/sheets), each with its period when it has one; facts_status and facts_refreshed_at are null then. Requires the Scale plan or above.",
         "operationId": "listFactCheckFacts",
         "x-mcp-tool": "list_fact_check_facts",
         "x-plan": "fact_check_plan",
@@ -8734,8 +8831,8 @@
           "Fact Check"
         ],
         "summary": "List Fact Check fact sheets (Scale plan or above)",
-        "x-llms-description": "The fact sheets of a project: facts its team set for one subject, such as results for a period, a product launch or a policy, each checking the answers to one collection's prompts, with status, dates, facts, answers checked and errors (Scale plan or above).",
-        "description": "The project's fact sheets. A fact sheet holds the facts the brand's team set for one subject, such as its results for a period, a product launch, a policy or an event, and checks the answers to one collection's prompts against them instead of against the facts read from the website. status draft sheets check nothing yet; active sheets check answers from checks_from until checks_until, or until another sheet of the same collection replaces them; archived sheets keep their results. period is null when the facts are simply true now. Each row counts its accepted facts, the answers it checked to date and its confirmed errors. Active sheets come first, then drafts, then archived ones, the latest first. Pass an id as fact_sheet_id to GET /fact_check/summary, /fact_check/findings or /fact_check/facts for its results. Empty, with enabled false, when Fact Check is off for the project. Requires the Scale plan or above.",
+        "x-llms-description": "The custom fact sheets of a project: facts its team set for one subject, such as results for a period, a product launch or a policy, with status, collection, facts, completed runs and latest errors (Scale plan or above).",
+        "description": "Lists the project's custom fact sheets. A fact sheet holds the facts the brand's team set for one subject (results for a period, product launch, policy, pricing update), optionally scoped to one collection's prompts (null checks all brand-mentioning prompts). Each row counts its accepted facts, completed runs, answers checked in its latest run and confirmed errors in its latest run. Pass an id as fact_sheet_id to POST /fact_check/runs to launch a run with it, or to GET /fact_check/runs, /fact_check/summary, /fact_check/findings or /fact_check/facts to read its results. Requires the Scale plan or above.",
         "operationId": "listFactCheckSheets",
         "x-mcp-tool": "list_fact_check_sheets",
         "x-plan": "fact_check_plan",
@@ -17472,33 +17569,14 @@
         },
         "description": "Number of days to look back, today included (alternative to from/to, which win when both are given). At most 487, the window the Search Console endpoints accept; about 13 months of Bing data are kept. A value that is not a plain positive number returns 422 ERR_INVALID_PARAM even beside from/to."
       },
-      "FactCheckRange": {
-        "name": "range",
+      "FactCheckRunId": {
+        "name": "run_id",
         "in": "query",
         "schema": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 1500
+          "minimum": 1
         },
-        "description": "Number of days to look back, today included (alternative to from/to, which win when both are given). At most 1500. A value that is not a plain positive number returns 422 ERR_INVALID_PARAM even beside from/to."
-      },
-      "FactCheckFrom": {
-        "name": "from",
-        "in": "query",
-        "schema": {
-          "type": "string",
-          "format": "date"
-        },
-        "description": "Start date (YYYY-MM-DD). Without from and to, the window is the last 30 days, today included; with only to, from is 30 days before today."
-      },
-      "FactCheckTo": {
-        "name": "to",
-        "in": "query",
-        "schema": {
-          "type": "string",
-          "format": "date"
-        },
-        "description": "End date (YYYY-MM-DD), inclusive. Defaults to today."
+        "description": "A Fact Check run id from GET /fact_check/runs. Omit to read the latest completed run. An id the project does not have returns 404 ERR_NOT_FOUND."
       },
       "FactCheckSheetId": {
         "name": "fact_sheet_id",
@@ -17507,7 +17585,7 @@
           "type": "integer",
           "minimum": 1
         },
-        "description": "A fact sheet id from GET /fact_check/sheets. Reads that fact sheet's results or facts instead of the checks against the brand's website. An id the project does not have returns 404 ERR_NOT_FOUND."
+        "description": "A fact sheet id from GET /fact_check/sheets. Reads that fact sheet's runs, latest results or facts instead of the checks against the brand's website. An id the project does not have returns 404 ERR_NOT_FOUND."
       },
       "CompetitorContentRange": {
         "name": "range",
@@ -35989,21 +36067,276 @@
           }
         }
       },
-      "FactCheckSeriesPoint": {
+      "FactCheckQuota": {
         "type": "object",
+        "nullable": true,
+        "description": "Monthly account Fact Check run quota; null for project-scoped keys",
         "required": [
-          "date",
-          "value"
+          "used",
+          "unlimited",
+          "resets_on"
         ],
         "properties": {
-          "date": {
-            "type": "string",
-            "format": "date",
-            "description": "First day of the tracking period"
+          "used": {
+            "type": "integer"
           },
-          "value": {
+          "limit": {
+            "type": "integer",
+            "nullable": true
+          },
+          "remaining": {
+            "type": "integer",
+            "nullable": true
+          },
+          "unlimited": {
+            "type": "boolean"
+          },
+          "resets_on": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "FactCheckRun": {
+        "type": "object",
+        "nullable": true,
+        "required": [
+          "id",
+          "mode",
+          "status",
+          "stage",
+          "window_from",
+          "window_to",
+          "sample_size",
+          "answers_total",
+          "answers_checked",
+          "answers_with_error",
+          "confirmed_count",
+          "partly_true_count",
+          "not_error_count",
+          "created_at",
+          "app_url"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "website",
+              "fact_sheet"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "processing",
+              "completed",
+              "failed"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "facts",
+              "detecting",
+              "grouping",
+              "verifying",
+              "pages",
+              "done"
+            ]
+          },
+          "fact_sheet": {
+            "$ref": "#/components/schemas/FactCheckSheetRef"
+          },
+          "window_from": {
+            "type": "string",
+            "format": "date"
+          },
+          "window_to": {
+            "type": "string",
+            "format": "date"
+          },
+          "sample_size": {
+            "type": "integer"
+          },
+          "answers_total": {
+            "type": "integer"
+          },
+          "answers_checked": {
+            "type": "integer"
+          },
+          "answers_with_error": {
+            "type": "integer"
+          },
+          "accuracy": {
             "type": "number",
-            "description": "Percentage, 0 to 100"
+            "nullable": true
+          },
+          "confirmed_count": {
+            "type": "integer"
+          },
+          "partly_true_count": {
+            "type": "integer"
+          },
+          "not_error_count": {
+            "type": "integer"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error_message": {
+            "type": "string",
+            "nullable": true
+          },
+          "app_url": {
+            "type": "string"
+          }
+        }
+      },
+      "FactCheckDiffSummary": {
+        "type": "object",
+        "nullable": true,
+        "description": "Confirmed findings diff vs previous run; null on first run",
+        "required": [
+          "previous_run_id",
+          "new",
+          "persists",
+          "resolved"
+        ],
+        "properties": {
+          "previous_run_id": {
+            "type": "integer"
+          },
+          "accuracy_delta": {
+            "type": "number",
+            "nullable": true
+          },
+          "new": {
+            "type": "integer"
+          },
+          "persists": {
+            "type": "integer"
+          },
+          "resolved": {
+            "type": "integer"
+          }
+        }
+      },
+      "FactCheckRunsResponse": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "total",
+          "data"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/FactCheckQuota"
+          },
+          "filters": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "nullable": true
+              },
+              "status": {
+                "type": "string",
+                "nullable": true
+              },
+              "fact_sheet_id": {
+                "type": "integer",
+                "nullable": true
+              }
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FactCheckRun"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "FactCheckRunLaunchRequest": {
+        "type": "object",
+        "required": [
+          "project_id"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer",
+            "description": "The project id to check"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "website",
+              "fact_sheet"
+            ],
+            "default": "website",
+            "description": "website (default) checks against the brand's website facts; fact_sheet checks against a custom fact sheet (requires fact_sheet_id)"
+          },
+          "fact_sheet_id": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Required when mode is fact_sheet. Id from GET /fact_check/sheets"
+          },
+          "refresh_facts": {
+            "type": "boolean",
+            "default": false,
+            "description": "When mode is website, force re-reading facts from the brand's website even if facts were read within the last 14 days"
+          }
+        }
+      },
+      "FactCheckRunLaunchResponse": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "run"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "run": {
+            "$ref": "#/components/schemas/FactCheckRun"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/FactCheckQuota"
+          },
+          "request_id": {
+            "type": "string"
           }
         }
       },
@@ -36038,13 +36371,11 @@
             ]
           },
           "status": {
-            "type": "string",
-            "description": "active (in use), conflict (waiting for the team to pick a side), off (turned off by the team); a finding's fact may also be superseded or rejected"
+            "type": "string"
           },
           "period": {
             "type": "string",
-            "nullable": true,
-            "description": "The period a fact sheet's figure covers, such as 9M 2026 or FY 2025; null for a fact that is simply true now and for every fact read from the website"
+            "nullable": true
           },
           "origin": {
             "type": "string",
@@ -36054,12 +36385,10 @@
               "customer_choice",
               "customer_edit",
               "manual"
-            ],
-            "description": "site or verification: read from the brand's website; customer_choice, customer_edit, manual: set by the brand's team"
+            ]
           },
           "team": {
-            "type": "boolean",
-            "description": "Set by the brand's team rather than read from the site"
+            "type": "boolean"
           },
           "source_url": {
             "type": "string",
@@ -36068,18 +36397,15 @@
           "observed_on": {
             "type": "string",
             "format": "date",
-            "nullable": true,
-            "description": "When the site was read for it"
+            "nullable": true
           },
           "original_statement": {
             "type": "string",
-            "nullable": true,
-            "description": "The site's wording, when the team reworded the fact"
+            "nullable": true
           },
           "conflict_key": {
             "type": "string",
-            "nullable": true,
-            "description": "Groups a conflict's options (the team's fact and what the site says against it)"
+            "nullable": true
           }
         }
       },
@@ -36097,13 +36423,11 @@
             "type": "integer"
           },
           "title": {
-            "type": "string",
-            "description": "What the AI answers say"
+            "type": "string"
           },
           "truth": {
             "type": "string",
-            "nullable": true,
-            "description": "What is true, from the brand's facts"
+            "nullable": true
           },
           "topic": {
             "type": "string",
@@ -36133,19 +36457,12 @@
               "partly_true",
               "not_error"
             ]
-          },
-          "fixed_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "When someone marked the source of the error fixed"
           }
         }
       },
       "FactCheckSheetRef": {
         "type": "object",
         "nullable": true,
-        "description": "The fact sheet the response reads, or null for the checks against the brand's website",
         "required": [
           "id",
           "name",
@@ -36160,8 +36477,7 @@
           },
           "period": {
             "type": "string",
-            "nullable": true,
-            "description": "The period its facts cover, such as 9M 2026; null when its facts are simply true now"
+            "nullable": true
           },
           "status": {
             "type": "string",
@@ -36178,89 +36494,54 @@
         "required": [
           "project_id",
           "enabled",
-          "from",
-          "to",
           "answers_checked",
           "accuracy",
-          "findings",
-          "accuracy_series"
+          "findings"
         ],
         "properties": {
           "project_id": {
             "type": "integer"
           },
           "enabled": {
-            "type": "boolean",
-            "description": "Fact Check is on for the project. When false every count is zero."
+            "type": "boolean"
           },
           "fact_sheet": {
             "$ref": "#/components/schemas/FactCheckSheetRef"
           },
-          "from": {
-            "type": "string",
-            "format": "date"
+          "run": {
+            "$ref": "#/components/schemas/FactCheckRun"
           },
-          "to": {
-            "type": "string",
-            "format": "date"
+          "in_flight_run": {
+            "$ref": "#/components/schemas/FactCheckRun"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/FactCheckQuota"
           },
           "model": {
             "type": "string",
-            "nullable": true,
-            "description": "The AI model the counts are narrowed to, or null for all"
+            "nullable": true
           },
           "facts_status": {
             "type": "string",
-            "nullable": true,
-            "description": "The read of the brand's site: idle before the first read, building while it runs, ready once read, failed when the last read failed; null while Fact Check is off and for a fact sheet"
+            "nullable": true
           },
           "facts_refreshed_at": {
             "type": "string",
             "format": "date-time",
             "nullable": true
           },
-          "first_results_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "When the first check against the website finished. Null until then, and for a fact sheet."
-          },
-          "first_check": {
-            "type": "object",
-            "description": "Answers checked so far out of every answer queued, project-wide (the fact sheet's alone with fact_sheet_id)",
-            "properties": {
-              "checked": {
-                "type": "integer"
-              },
-              "total": {
-                "type": "integer"
-              }
-            }
-          },
           "answers_checked": {
-            "type": "integer",
-            "description": "Answers checked in the window"
+            "type": "integer"
           },
           "answers_with_error": {
-            "type": "integer",
-            "description": "Checked answers holding at least one confirmed error"
+            "type": "integer"
           },
           "accuracy": {
             "type": "number",
-            "nullable": true,
-            "description": "Percentage of checked answers with no confirmed error, 0 to 100. Null until an answer was checked."
-          },
-          "answers_waiting": {
-            "type": "integer",
-            "description": "Answers queued for a check, project-wide"
-          },
-          "findings_verifying": {
-            "type": "integer",
-            "description": "Findings waiting for the second pass against the live site, project-wide"
+            "nullable": true
           },
           "findings": {
             "type": "object",
-            "description": "Findings with answers in the window, by status",
             "properties": {
               "confirmed": {
                 "type": "integer"
@@ -36274,24 +36555,13 @@
             }
           },
           "pages_stating_errors": {
-            "type": "integer",
-            "description": "Cited pages that state a confirmed error seen in the window"
+            "type": "integer"
           },
-          "granularity": {
-            "type": "string",
-            "nullable": true,
-            "description": "The tracking period of accuracy_series: day, week or month, from the account tracking cadence; null while Fact Check is off"
-          },
-          "accuracy_series": {
-            "type": "array",
-            "description": "Accuracy per tracking period, only for periods with checked answers",
-            "items": {
-              "$ref": "#/components/schemas/FactCheckSeriesPoint"
-            }
+          "diff": {
+            "$ref": "#/components/schemas/FactCheckDiffSummary"
           },
           "app_url": {
-            "type": "string",
-            "description": "The Fact Check page in the app"
+            "type": "string"
           },
           "request_id": {
             "type": "string"
@@ -36311,20 +36581,19 @@
             "type": "integer"
           },
           "enabled": {
-            "type": "boolean",
-            "description": "Fact Check is on for the project. When false data is empty."
+            "type": "boolean"
           },
-          "from": {
-            "type": "string",
-            "format": "date"
-          },
-          "to": {
-            "type": "string",
-            "format": "date"
+          "run_id": {
+            "type": "integer",
+            "nullable": true
           },
           "filters": {
             "type": "object",
             "properties": {
+              "run_id": {
+                "type": "integer",
+                "nullable": true
+              },
               "fact_sheet_id": {
                 "type": "integer",
                 "nullable": true
@@ -36334,10 +36603,6 @@
               },
               "model": {
                 "type": "string",
-                "nullable": true
-              },
-              "fixed": {
-                "type": "boolean",
                 "nullable": true
               }
             }
@@ -36365,19 +36630,32 @@
                     "share"
                   ],
                   "properties": {
+                    "run_id": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "diff_status": {
+                      "type": "string",
+                      "nullable": true,
+                      "enum": [
+                        "new",
+                        "persists"
+                      ],
+                      "description": "Change vs the previous completed run of the same mode and fact sheet; null for the first run or non-confirmed findings"
+                    },
                     "answers": {
                       "type": "integer",
-                      "description": "Answers in the window that repeat it"
+                      "description": "Answers in the run that repeat it"
                     },
                     "share": {
                       "type": "number",
-                      "description": "Percentage of the answers checked in the window that repeat it, 0 to 100"
+                      "description": "Percentage of the answers checked in the run that repeat it, 0 to 100"
                     },
                     "last_seen_at": {
                       "type": "string",
                       "format": "date-time",
                       "nullable": true,
-                      "description": "The latest answer in the window that repeats it"
+                      "description": "The latest answer in the run that repeats it"
                     },
                     "own_site": {
                       "type": "boolean",
@@ -36415,41 +36693,41 @@
               "share",
               "models",
               "examples",
-              "pages",
-              "series"
+              "pages"
             ],
             "properties": {
               "project_id": {
                 "type": "integer"
               },
+              "run_id": {
+                "type": "integer",
+                "nullable": true
+              },
               "fact_sheet": {
                 "$ref": "#/components/schemas/FactCheckSheetRef"
               },
-              "from": {
+              "diff_status": {
                 "type": "string",
-                "format": "date"
-              },
-              "to": {
-                "type": "string",
-                "format": "date"
+                "nullable": true,
+                "enum": [
+                  "new",
+                  "persists"
+                ]
               },
               "explanation": {
                 "type": "string",
-                "nullable": true,
-                "description": "Why the claim is wrong"
+                "nullable": true
               },
               "evidence_quote": {
                 "type": "string",
-                "nullable": true,
-                "description": "What the brand's site says"
+                "nullable": true
               },
               "evidence_url": {
                 "type": "string",
                 "nullable": true
               },
               "outdated": {
-                "type": "boolean",
-                "description": "The claim was true once; the site has since changed"
+                "type": "boolean"
               },
               "first_seen_at": {
                 "type": "string",
@@ -36462,8 +36740,7 @@
                 "nullable": true
               },
               "own_site": {
-                "type": "boolean",
-                "description": "A page of the brand's own site states it"
+                "type": "boolean"
               },
               "fact": {
                 "type": "object",
@@ -36496,13 +36773,11 @@
                     ]
                   },
                   "status": {
-                    "type": "string",
-                    "description": "active (in use), conflict (waiting for the team to pick a side), off (turned off by the team); a finding's fact may also be superseded or rejected"
+                    "type": "string"
                   },
                   "period": {
                     "type": "string",
-                    "nullable": true,
-                    "description": "The period a fact sheet's figure covers; null for a fact that is simply true now and for every fact read from the website"
+                    "nullable": true
                   },
                   "origin": {
                     "type": "string",
@@ -36512,12 +36787,10 @@
                       "customer_choice",
                       "customer_edit",
                       "manual"
-                    ],
-                    "description": "site or verification: read from the brand's website; customer_choice, customer_edit, manual: set by the brand's team"
+                    ]
                   },
                   "team": {
-                    "type": "boolean",
-                    "description": "Set by the brand's team rather than read from the site"
+                    "type": "boolean"
                   },
                   "source_url": {
                     "type": "string",
@@ -36526,34 +36799,27 @@
                   "observed_on": {
                     "type": "string",
                     "format": "date",
-                    "nullable": true,
-                    "description": "When the site was read for it"
+                    "nullable": true
                   },
                   "original_statement": {
                     "type": "string",
-                    "nullable": true,
-                    "description": "The site's wording, when the team reworded the fact"
+                    "nullable": true
                   },
                   "conflict_key": {
                     "type": "string",
-                    "nullable": true,
-                    "description": "Groups a conflict's options (the team's fact and what the site says against it)"
+                    "nullable": true
                   }
                 },
-                "nullable": true,
-                "description": "The fact it contradicts; null when the finding has none"
+                "nullable": true
               },
               "answers": {
-                "type": "integer",
-                "description": "Answers in the window that repeat it"
+                "type": "integer"
               },
               "share": {
-                "type": "number",
-                "description": "Percentage of the answers checked in the window that repeat it, 0 to 100"
+                "type": "number"
               },
               "models": {
                 "type": "array",
-                "description": "Answers that repeat it per AI model, all time",
                 "items": {
                   "type": "object",
                   "properties": {
@@ -36568,7 +36834,6 @@
               },
               "examples": {
                 "type": "array",
-                "description": "The latest answers that repeat it, all time (at most 5)",
                 "items": {
                   "type": "object",
                   "properties": {
@@ -36595,24 +36860,20 @@
                     },
                     "quote": {
                       "type": "string",
-                      "nullable": true,
-                      "description": "The words of the answer"
+                      "nullable": true
                     },
                     "app_url": {
                       "type": "string",
-                      "nullable": true,
-                      "description": "The answer in the app"
+                      "nullable": true
                     }
                   }
                 }
               },
               "pages_checked": {
-                "type": "boolean",
-                "description": "False while the cited pages are still being read"
+                "type": "boolean"
               },
               "pages": {
                 "type": "array",
-                "description": "Cited pages that state the error",
                 "items": {
                   "type": "object",
                   "properties": {
@@ -36640,12 +36901,10 @@
                       "enum": [
                         "states_wrong",
                         "both"
-                      ],
-                      "description": "states_wrong: the page states the error; both: it states the error and the truth"
+                      ]
                     },
                     "cited_in": {
-                      "type": "integer",
-                      "description": "Answers that cite the page next to the error"
+                      "type": "integer"
                     },
                     "quote": {
                       "type": "string",
@@ -36662,31 +36921,6 @@
                   }
                 }
               },
-              "granularity": {
-                "type": "string",
-                "nullable": true,
-                "description": "The tracking period of series: day, week or month; null for a not_error finding"
-              },
-              "series": {
-                "type": "array",
-                "description": "Share of the answers checked that repeat it, per tracking period",
-                "items": {
-                  "$ref": "#/components/schemas/FactCheckSeriesPoint"
-                }
-              },
-              "fix_impact": {
-                "type": "object",
-                "nullable": true,
-                "description": "Once marked fixed, how often answers repeated it in the 30 days before the fix and since",
-                "properties": {
-                  "before": {
-                    "$ref": "#/components/schemas/FactCheckFixWindow"
-                  },
-                  "after": {
-                    "$ref": "#/components/schemas/FactCheckFixWindow"
-                  }
-                }
-              },
               "app_url": {
                 "type": "string"
               },
@@ -36696,20 +36930,6 @@
             }
           }
         ]
-      },
-      "FactCheckFixWindow": {
-        "type": "object",
-        "properties": {
-          "checked": {
-            "type": "integer",
-            "description": "Answers checked in that span"
-          },
-          "share": {
-            "type": "number",
-            "nullable": true,
-            "description": "Percentage of them that repeat the finding; null when none was checked"
-          }
-        }
       },
       "FactCheckFactsResponse": {
         "type": "object",
@@ -36724,8 +36944,7 @@
             "type": "integer"
           },
           "enabled": {
-            "type": "boolean",
-            "description": "Fact Check is on for the project. When false data is empty."
+            "type": "boolean"
           },
           "fact_sheet": {
             "$ref": "#/components/schemas/FactCheckSheetRef"
@@ -36740,13 +36959,11 @@
             }
           },
           "max_facts": {
-            "type": "integer",
-            "description": "The most facts that can be active at once"
+            "type": "integer"
           },
           "facts_status": {
             "type": "string",
-            "nullable": true,
-            "description": "idle, building, ready or failed, as in GET /fact_check/summary; null while Fact Check is off and for a fact sheet"
+            "nullable": true
           },
           "facts_refreshed_at": {
             "type": "string",
@@ -36780,8 +36997,7 @@
             "type": "integer"
           },
           "enabled": {
-            "type": "boolean",
-            "description": "Fact Check is on for the project. When false data is empty."
+            "type": "boolean"
           },
           "filters": {
             "type": "object",
@@ -36820,21 +37036,20 @@
           "status",
           "checks_from",
           "facts",
+          "runs",
           "answers_checked",
           "errors"
         ],
         "properties": {
           "id": {
-            "type": "integer",
-            "description": "Pass it as fact_sheet_id to the other Fact Check endpoints"
+            "type": "integer"
           },
           "name": {
             "type": "string"
           },
           "period": {
             "type": "string",
-            "nullable": true,
-            "description": "The period its facts cover, such as 9M 2026; null when its facts are simply true now"
+            "nullable": true
           },
           "status": {
             "type": "string",
@@ -36842,24 +37057,20 @@
               "draft",
               "active",
               "archived"
-            ],
-            "description": "draft: checks nothing yet; active: checks answers; archived: replaced, ended or stopped, keeps its results"
+            ]
           },
           "checks_from": {
             "type": "string",
-            "format": "date",
-            "description": "It checks answers from this day"
+            "format": "date"
           },
           "checks_until": {
             "type": "string",
             "format": "date",
-            "nullable": true,
-            "description": "The last day it checks answers, or null to check until another fact sheet replaces it"
+            "nullable": true
           },
           "collection": {
             "type": "object",
             "nullable": true,
-            "description": "The collection whose prompts it checks; null once that collection was deleted",
             "properties": {
               "id": {
                 "type": "integer"
@@ -36870,16 +37081,19 @@
             }
           },
           "facts": {
+            "type": "integer"
+          },
+          "runs": {
             "type": "integer",
-            "description": "Accepted facts it checks answers against"
+            "description": "Completed Fact Check runs using this sheet"
           },
           "answers_checked": {
             "type": "integer",
-            "description": "Answers it checked to date"
+            "description": "Answers checked in its latest completed run"
           },
           "errors": {
             "type": "integer",
-            "description": "Its confirmed errors"
+            "description": "Confirmed errors in its latest completed run"
           },
           "created_at": {
             "type": "string",
@@ -36887,7 +37101,7 @@
           },
           "app_url": {
             "type": "string",
-            "description": "The fact sheet's results in the app"
+            "description": "The fact sheet's page in the app"
           }
         }
       },

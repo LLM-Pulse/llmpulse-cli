@@ -36,6 +36,8 @@ pub const SUPPORTED_REST_OPERATIONS: &[(&str, &str)] = &[
     ("GET", "/bing_webmaster/timeseries"),
     ("GET", "/bing_webmaster/queries"),
     ("GET", "/bing_webmaster/pages"),
+    ("GET", "/fact_check/runs"),
+    ("POST", "/fact_check/runs"),
     ("GET", "/fact_check/summary"),
     ("GET", "/fact_check/findings"),
     ("GET", "/fact_check/findings/{id}"),
