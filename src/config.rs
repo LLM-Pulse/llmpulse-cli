@@ -1,5 +1,6 @@
 use std::{
     env, fs,
+    io::Write,
     path::{Path, PathBuf},
 };
 
@@ -85,19 +86,54 @@ fn read_file(path: &Path) -> Result<Config> {
 }
 
 fn ensure_directory(path: &Path) -> Result<()> {
-    fs::create_dir_all(path)?;
+    create_private_directories(path)?;
     set_directory_permissions(path)?;
     Ok(())
 }
 
+// The file holds the API key: it is created 0600 and an existing one is
+// tightened before the key is written, never after (LLM-4782).
 fn write_file(path: &Path, config: &Config) -> Result<()> {
     if let Some(parent) = path.parent() {
         ensure_directory(parent)?;
     }
     let contents = serde_json::to_string_pretty(config)? + "\n";
-    fs::write(path, contents)?;
+    let mut file = open_private_file(path)?;
     set_file_permissions(path)?;
+    file.write_all(contents.as_bytes())?;
     Ok(())
+}
+
+#[cfg(unix)]
+fn create_private_directories(path: &Path) -> Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(path)?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn create_private_directories(path: &Path) -> Result<()> {
+    fs::create_dir_all(path)?;
+    Ok(())
+}
+
+#[cfg(unix)]
+fn open_private_file(path: &Path) -> Result<fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    Ok(fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)?)
+}
+
+#[cfg(not(unix))]
+fn open_private_file(path: &Path) -> Result<fs::File> {
+    Ok(fs::File::create(path)?)
 }
 
 #[cfg(unix)]
@@ -296,6 +332,49 @@ mod tests {
     fn masks_api_keys() {
         assert_eq!(mask_api_key("short"), "***");
         assert_eq!(mask_api_key("llmpulse_abcdefghijk"), "llmpulse_abc***ijk");
+    }
+
+    // LLM-4782: creating profiles/ first used to leave the config directory at
+    // the umask default (0755).
+    #[cfg(unix)]
+    #[test]
+    fn creates_every_directory_and_the_file_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let config_dir = root.path().join("llmpulse");
+        let profile = config_dir.join("profiles").join("work.json");
+        let config = Config {
+            api_key: Some("llmpulse_secret".into()),
+            ..Config::default()
+        };
+        write_file(&profile, &config).unwrap();
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&config_dir), 0o700);
+        assert_eq!(mode(&config_dir.join("profiles")), 0o700);
+        assert_eq!(mode(&profile), 0o600);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn tightens_an_existing_file_before_writing_the_key() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("config.json");
+        fs::write(&path, "{}").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        let config = Config {
+            api_key: Some("llmpulse_secret".into()),
+            ..Config::default()
+        };
+        write_file(&path, &config).unwrap();
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        assert_eq!(
+            read_file(&path).unwrap().api_key.as_deref(),
+            Some("llmpulse_secret")
+        );
     }
 
     #[test]

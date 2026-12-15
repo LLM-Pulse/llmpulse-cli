@@ -3,6 +3,23 @@ use clap_complete::Shell;
 
 use crate::output::OutputFormat;
 
+/// A string ID written into a request path stays one percent-encoded segment
+/// and is never `.` or `..`, so it cannot reach another endpoint (LLM-4782).
+pub fn path_segment(value: &str) -> Result<String, String> {
+    if matches!(value, "" | "." | "..") {
+        return Err("must be an ID: not empty, \".\" or \"..\"".into());
+    }
+    Ok(value
+        .bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                char::from(byte).to_string()
+            }
+            _ => format!("%{byte:02X}"),
+        })
+        .collect())
+}
+
 #[derive(Debug, Parser)]
 #[command(
     name = "llmpulse",
@@ -341,6 +358,9 @@ pub struct DimensionListArgs {
     /// Source ownership: owned, competitor or third_party (sources list).
     #[arg(long)]
     pub source_type: Option<String>,
+    /// Exclude position-0 background source references and return visible inline citations only (sources list).
+    #[arg(long)]
+    pub inline_only: bool,
 }
 
 #[derive(Debug, Subcommand)]
@@ -506,6 +526,12 @@ pub struct TopSourcesArgs {
     /// Keep only these exact domains (comma-separated, case-insensitive).
     #[arg(long, value_delimiter = ',')]
     pub domains: Vec<String>,
+    /// Filter by source type: owned, competitor, third_party, social_media, own_domain, ugc or background.
+    #[arg(long)]
+    pub source_type: Option<String>,
+    /// Exclude position-0 background source references and count visible inline citations only.
+    #[arg(long)]
+    pub inline_only: bool,
 }
 
 #[derive(Clone, Debug, Args)]
@@ -851,6 +877,9 @@ pub struct CitationListArgs {
     /// Add citation_series (answers by AI model and per period) to the row. Needs --key.
     #[arg(long)]
     pub include_series: bool,
+    /// Exclude position-0 background source references and keep visible inline citations only.
+    #[arg(long)]
+    pub inline_only: bool,
 }
 
 #[derive(Debug, Subcommand)]
@@ -863,6 +892,7 @@ pub enum CitationsCommand {
         filters: FilterArgs,
     },
     Get {
+        #[arg(value_parser = path_segment)]
         url_sha256: String,
         #[command(flatten)]
         filters: CitationFilterArgs,
@@ -871,11 +901,13 @@ pub enum CitationsCommand {
         include_series: bool,
     },
     Occurrences {
+        #[arg(value_parser = path_segment)]
         url_sha256: String,
         #[command(flatten)]
         filters: CitationFilterArgs,
     },
     Content {
+        #[arg(value_parser = path_segment)]
         url_sha256: String,
     },
 }
@@ -903,6 +935,7 @@ pub struct AnswerListArgs {
 pub enum AnswersCommand {
     List(Box<AnswerListArgs>),
     Get {
+        #[arg(value_parser = path_segment)]
         id: String,
         #[arg(long)]
         include_source_page_details: bool,
@@ -1022,10 +1055,12 @@ pub enum IntelligenceTasksCommand {
         status: Option<String>,
     },
     Get {
+        #[arg(value_parser = path_segment)]
         id: String,
     },
     Create(IntelligenceTaskCreateArgs),
     Update {
+        #[arg(value_parser = path_segment)]
         id: String,
         #[arg(long)]
         edits: String,
@@ -1034,10 +1069,12 @@ pub enum IntelligenceTasksCommand {
         result_version: Option<String>,
     },
     Revert {
+        #[arg(value_parser = path_segment)]
         id: String,
     },
     /// Send a completed article or content update to the connected WordPress site as a new draft.
     SendToCms {
+        #[arg(value_parser = path_segment)]
         id: String,
     },
 }
@@ -1104,6 +1141,7 @@ pub enum PromptsCommand {
     Generate(PromptGenerateArgs),
     /// Show a suggestion run started with `prompts generate`.
     Generation {
+        #[arg(value_parser = path_segment)]
         id: String,
     },
     /// The suggestion queue: list, accept into tracked prompts, or reject.
@@ -1340,11 +1378,13 @@ pub enum ProjectsCommand {
     },
     DraftStart(ProjectDraftStartArgs),
     DraftGet {
+        #[arg(value_parser = path_segment)]
         id: String,
         #[arg(long)]
         include_suggestions: bool,
     },
     DraftStep {
+        #[arg(value_parser = path_segment)]
         id: String,
         #[arg(long)]
         step: String,
@@ -1352,6 +1392,7 @@ pub enum ProjectsCommand {
         payload: String,
     },
     DraftFinalize {
+        #[arg(value_parser = path_segment)]
         id: String,
         #[arg(long)]
         defer_execution: bool,
@@ -1725,6 +1766,7 @@ pub enum GeoAuditsCommand {
         cadence: Option<String>,
     },
     Get {
+        #[arg(value_parser = path_segment)]
         id: String,
     },
     /// Create one audit per audit type for a domain or URL and start its first run.
@@ -1733,12 +1775,14 @@ pub enum GeoAuditsCommand {
     Update(GeoAuditUpdateArgs),
     /// Archive an audit; creating it again restores it with its history.
     Delete {
+        #[arg(value_parser = path_segment)]
         id: String,
         #[arg(long)]
         yes: bool,
     },
     /// Compare two runs check by check (defaults to the latest run against the previous one).
     Compare {
+        #[arg(value_parser = path_segment)]
         id: String,
         #[arg(long)]
         from_run: Option<u64>,
@@ -1777,6 +1821,7 @@ pub struct GeoAuditCreateArgs {
 
 #[derive(Debug, Args)]
 pub struct GeoAuditUpdateArgs {
+    #[arg(value_parser = path_segment)]
     pub id: String,
     /// once, weekly or monthly.
     #[arg(long)]
@@ -1797,18 +1842,33 @@ pub struct GeoAuditUpdateArgs {
 #[derive(Debug, Subcommand)]
 pub enum GeoAuditRunsCommand {
     /// List an audit's runs, newest first.
-    List { geo_audit_id: String },
+    List {
+        #[arg(value_parser = path_segment)]
+        geo_audit_id: String,
+    },
     /// Start a manual run (6 per audit per hour, 200 per account per day).
-    Start { geo_audit_id: String },
+    Start {
+        #[arg(value_parser = path_segment)]
+        geo_audit_id: String,
+    },
     /// Show one run with its score, metrics, and full result.
-    Get { geo_audit_id: String, sequence: u64 },
+    Get {
+        #[arg(value_parser = path_segment)]
+        geo_audit_id: String,
+        sequence: u64,
+    },
     /// List the findings of one run, most severe first.
-    Findings { geo_audit_id: String, sequence: u64 },
+    Findings {
+        #[arg(value_parser = path_segment)]
+        geo_audit_id: String,
+        sequence: u64,
+    },
 }
 
 #[derive(Debug, Subcommand)]
 pub enum GeoAuditIssuesCommand {
     List {
+        #[arg(value_parser = path_segment)]
         geo_audit_id: String,
         /// open (open and not accepted), accepted, fixed or gone; default all.
         #[arg(long)]
@@ -1816,6 +1876,7 @@ pub enum GeoAuditIssuesCommand {
     },
     /// Accept an issue (true) or reopen it (false).
     Update {
+        #[arg(value_parser = path_segment)]
         geo_audit_id: String,
         id: u64,
         #[arg(long, action = clap::ArgAction::Set)]
@@ -1971,6 +2032,7 @@ pub enum WebhooksCommand {
         yes: bool,
     },
     Sample {
+        #[arg(value_parser = path_segment)]
         event_type: String,
     },
 }

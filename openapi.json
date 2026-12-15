@@ -3,7 +3,7 @@
   "info": {
     "title": "LLM Pulse API",
     "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access, fact_check_plan or on_demand_access), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.123.0",
+    "version": "1.124.0",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -1473,7 +1473,7 @@
         ],
         "summary": "Top cited sources",
         "x-llms-description": "Top cited domains across AI responses with sortable mention/citation stats.",
-        "description": "Registrable domains most frequently cited in AI responses for the project, including visible citations and background source references. This endpoint remains a domain rollup when exact-subdomain matching is enabled. Results can be sorted by total responses, average mention rate, or average visibility.",
+        "description": "Registrable domains most frequently cited in AI responses for the project, including visible inline citations (position >= 1) and background source references (position 0, consulted without a visible inline link) unless inline_only=true. Filter by source_type (owned, competitor, third_party, social_media, own_domain, ugc, background) and combine with inline_only=true to exclude background references. This endpoint remains a domain rollup when exact-subdomain matching is enabled. Results can be sorted by total responses, average mention rate, or average visibility.",
         "operationId": "getTopSources",
         "x-mcp-tool": "get_top_sources",
         "parameters": [
@@ -1533,6 +1533,32 @@
               "type": "string"
             },
             "description": "Filter domains by case-insensitive partial match"
+          },
+          {
+            "name": "source_type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "owned",
+                "competitor",
+                "third_party",
+                "social_media",
+                "own_domain",
+                "ugc",
+                "background"
+              ]
+            },
+            "description": "Filter by source ownership or classification list (background keeps position-0 unlinked sources only)."
+          },
+          {
+            "name": "inline_only",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "When true, exclude background source references (position 0) and count visible inline citations (position >= 1) only."
           },
           {
             "$ref": "#/components/parameters/Page"
@@ -4458,7 +4484,8 @@
           "Sources & Citation Intelligence"
         ],
         "summary": "List source URLs",
-        "x-llms-description": "Paginated list of every URL extracted from AI responses with source_type classification.",
+        "x-llms-description": "Paginated list of every URL extracted from AI responses with source_type classification and optional inline_only filter.",
+        "description": "Paginated list of every URL extracted from AI responses. position is 1-based for visible inline citations and 0 for background source references consulted without a visible inline link. Pass inline_only=true to exclude background references.",
         "operationId": "listSources",
         "x-mcp-tool": "list_sources",
         "parameters": [
@@ -4509,6 +4536,15 @@
             "description": "Filter by source ownership. Owned and competitor matching honor the project's exact-subdomain setting. Any other value, including a differently cased one, returns ERR_INVALID_PARAM."
           },
           {
+            "name": "inline_only",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "When true, exclude background source references (position 0) and return visible inline citations (position >= 1) only."
+          },
+          {
             "$ref": "#/components/parameters/MentionFilter"
           },
           {
@@ -4553,7 +4589,7 @@
         "x-llms-description": "Grouped citation intelligence by URL / domain / host with filters and per-model breakdown; key reads one group and include_series adds its citations per period.",
         "operationId": "listCitationGroups",
         "x-mcp-tool": "list_citation_groups",
-        "description": "Grouped citation intelligence by url / domain / host with per-model breakdown, citation rate, and avg citation position. Counts and citation rate include visible citations and background source references. Average position ignores rows with position=0. Owned and competitor source matching honor the project's exact-subdomain setting. Filter vocabulary aligns with `source_type` returned by the API. Unavailable page content keeps the cited URL and citation metrics. Page metadata/content and unknown brand_mentioned/competitor_mentioned return null. content_gap_status is content_unavailable (or missing_page_cache) without usable content, and mentions_not_processed when the page has usable content but its mention analysis has not completed for this project. Mention fields (brand_mentioned, competitor_mentioned, brand_position, brands, mentions, content_gap_status) describe the analysis for the requesting project: a page not yet analyzed for it returns null (never false) brand_mentioned, competitor_mentioned and brand_position, empty brands and mentions arrays and page_cache.mentions_processed false. page_cache.mentions_processed is true exactly when brand_mentioned is not null. An analyzed page keeps its last result until a newer analysis replaces it. status_code shows a saved successful response or observed 404/410; other crawl failures and error_message are hidden. last_crawled_at dates the saved copy. Domain/host crawled_urls_count counts usable copies; brand_mentioned_urls_count and competitor_mentioned_urls_count count only URLs analyzed for the project and are null when none is. Pass key to read one group; brand_kind filters by the brand focus of the prompts, like the source page. citation_series (with include_series=true) holds the answers citing the URL, domain or host under the same filters: granularity (day, week or month, from the account tracking cadence, with weeks when a daily account spans more than 60 days, starting on Monday), total (equal to total_responses), by_model (answers per AI model, largest first, which can include enabled models outside the seven the model filter accepts) and data, one { date, value } point per period that holds a filtered answer, so a zero means answers ran and none cited it. Periods date each answer by the day it was created in Europe/Madrid time, the date from and to filter.",
+        "description": "Grouped citation intelligence by url / domain / host with per-model breakdown, citation rate, and avg citation position. Counts and citation rate include visible inline citations (position >= 1) and background source references (position 0, consulted without a visible inline link) unless inline_only=true. Average position ignores rows with position=0 and is null for background-only rows. Owned and competitor source matching honor the project's exact-subdomain setting. Filter vocabulary aligns with `source_type` returned by the API. Unavailable page content keeps the cited URL and citation metrics. Page metadata/content and unknown brand_mentioned/competitor_mentioned return null. content_gap_status is content_unavailable (or missing_page_cache) without usable content, and mentions_not_processed when the page has usable content but its mention analysis has not completed for this project. Mention fields (brand_mentioned, competitor_mentioned, brand_position, brands, mentions, content_gap_status) describe the analysis for the requesting project: a page not yet analyzed for it returns null (never false) brand_mentioned, competitor_mentioned and brand_position, empty brands and mentions arrays and page_cache.mentions_processed false. page_cache.mentions_processed is true exactly when brand_mentioned is not null. An analyzed page keeps its last result until a newer analysis replaces it. status_code shows a saved successful response or observed 404/410; other crawl failures and error_message are hidden. last_crawled_at dates the saved copy. Domain/host crawled_urls_count counts usable copies; brand_mentioned_urls_count and competitor_mentioned_urls_count count only URLs analyzed for the project and are null when none is. Pass key to read one group; brand_kind filters by the brand focus of the prompts, like the source page. citation_series (with include_series=true) holds the answers citing the URL, domain or host under the same filters: granularity (day, week or month, from the account tracking cadence, with weeks when a daily account spans more than 60 days, starting on Monday), total (equal to total_responses), by_model (answers per AI model, largest first, which can include enabled models outside the seven the model filter accepts) and data, one { date, value } point per period that holds a filtered answer, so a zero means answers ran and none cited it. Periods date each answer by the day it was created in Europe/Madrid time, the date from and to filter.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -4669,7 +4705,17 @@
                 "ugc",
                 "background"
               ]
-            }
+            },
+            "description": "Filter by source ownership or classification list (background keeps position-0 unlinked sources only)."
+          },
+          {
+            "name": "inline_only",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "When true, exclude background source references (position 0) and keep visible inline citations (position >= 1) only."
           },
           {
             "name": "sentiment",
@@ -4845,7 +4891,8 @@
                 "ugc",
                 "background"
               ]
-            }
+            },
+            "description": "Filter by source ownership or classification list (background keeps position-0 unlinked sources only)."
           },
           {
             "name": "sentiment",
@@ -4908,6 +4955,7 @@
         ],
         "summary": "Cited URL occurrences",
         "x-llms-description": "Paginated occurrences of a cited URL across prompt executions.",
+        "description": "Paginated occurrences of a cited URL across prompt executions. citation_position is 1-based for visible inline citations and 0 for background source references consulted without a visible inline link.",
         "operationId": "listCitedUrlOccurrences",
         "x-mcp-tool": "list_cited_url_occurrences",
         "parameters": [
@@ -19885,6 +19933,14 @@
           "query": {
             "type": "string",
             "description": "Only present when a query filter was given"
+          },
+          "source_type": {
+            "type": "string",
+            "description": "Only present when a source_type filter was given"
+          },
+          "inline_only": {
+            "type": "boolean",
+            "description": "Only present when inline_only=true was given"
           }
         }
       },
@@ -21187,6 +21243,9 @@
           },
           "source_type": {
             "type": "string"
+          },
+          "inline_only": {
+            "type": "boolean"
           },
           "sentiment": {
             "type": "string"

@@ -541,6 +541,7 @@ async fn dimension_list(
     query.push_opt("mention_filter", args.mention_filter.as_deref());
     query.push_opt("citation_filter", args.citation_filter.as_deref());
     query.push_opt("source_type", args.source_type.as_deref());
+    query.push_bool("inline_only", args.inline_only);
     list_get(client, global, path, query).await
 }
 
@@ -647,6 +648,8 @@ async fn run_metrics(
             let mut query = metric_query(client, &args.metrics)?;
             query.push_opt("sort", args.sort);
             query.push_opt("query", args.query);
+            query.push_opt("source_type", args.source_type);
+            query.push_bool("inline_only", args.inline_only);
             add_csv_values(&mut query, "collection_ids", &args.collection_ids);
             add_csv_values(&mut query, "domains", &args.domains);
             list_get(client, global, "/metrics/top_sources", query).await
@@ -1029,6 +1032,7 @@ async fn run_citations(
             query.push_opt("direction", Some(args.direction));
             query.push_opt("key", args.key);
             query.push_bool("include_series", args.include_series);
+            query.push_bool("inline_only", args.inline_only);
             list_get(client, global, "/citation_intelligence/groups", query).await
         }
         CitationsCommand::MentionsByDomain { domains, filters } => {

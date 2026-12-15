@@ -107,7 +107,7 @@ fn reports_the_rust_cli_version() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8(output.stdout).unwrap().trim(),
-        "llmpulse 2.8.0"
+        "llmpulse 2.9.0"
     );
 }
 
@@ -1245,6 +1245,79 @@ fn sends_the_top_sources_tag_union_and_domains_as_one_list_each() {
 }
 
 #[test]
+fn sends_inline_only_and_source_type_across_source_commands() {
+    for (args, expected_prefix, expected_parts) in [
+        (
+            vec![
+                "metrics",
+                "top-sources",
+                "--source-type",
+                "third_party",
+                "--inline-only",
+                "--project-id",
+                "42",
+            ],
+            "/api/v1/metrics/top_sources?",
+            vec!["source_type=third_party", "inline_only=true"],
+        ),
+        (
+            vec![
+                "citations",
+                "list",
+                "--view",
+                "domain",
+                "--inline-only",
+                "--project-id",
+                "42",
+            ],
+            "/api/v1/citation_intelligence/groups?",
+            vec!["view=domain", "inline_only=true"],
+        ),
+        (
+            vec![
+                "dimensions",
+                "sources",
+                "--source-type",
+                "third_party",
+                "--inline-only",
+                "--project-id",
+                "42",
+            ],
+            "/api/v1/dimensions/sources?",
+            vec!["source_type=third_party", "inline_only=true"],
+        ),
+    ] {
+        let (base_url, receiver, handle) = mock_server(200, r#"{"data":[]}"#);
+        let output = run(&base_url, &args);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let path = receiver.recv().unwrap().path;
+        assert!(path.starts_with(expected_prefix), "unexpected path: {path}");
+        for part in expected_parts {
+            assert!(path.contains(part), "expected {part} in {path}");
+        }
+        handle.join().unwrap();
+    }
+
+    let (base_url, receiver, handle) = mock_server(200, r#"{"data":[]}"#);
+    let output = run(&base_url, &["metrics", "top-sources", "--project-id", "42"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let path = receiver.recv().unwrap().path;
+    assert!(
+        !path.contains("inline_only"),
+        "expected inline_only omitted by default, got {path}"
+    );
+    handle.join().unwrap();
+}
+
+#[test]
 fn sends_the_citing_domains_as_one_comma_separated_value() {
     let (base_url, receiver, handle) = mock_server(200, r#"{"domains":[]}"#);
     let output = run(
@@ -1435,4 +1508,58 @@ fn previews_creates_and_deletes_url_segmentations() {
     assert_eq!(req.method, "DELETE");
     assert_eq!(req.path, "/api/v1/url_segmentations/7?project_id=42");
     handle.join().unwrap();
+}
+
+// LLM-4782: a string ID is one path segment. Unencoded, "../api_keys" resolved
+// to another endpoint, sent with the same API key.
+#[test]
+fn keeps_a_string_id_inside_its_own_path_segment() {
+    let (base_url, receiver, handle) = mock_server(200, r#"{"id":"x"}"#);
+    let output = run(
+        &base_url,
+        &[
+            "intelligence-tasks",
+            "get",
+            "../api_keys?x=1#y",
+            "--project-id",
+            "42",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        receiver.recv().unwrap().path,
+        "/api/v1/intelligence_tasks/..%2Fapi_keys%3Fx%3D1%23y?project_id=42"
+    );
+    handle.join().unwrap();
+}
+
+#[test]
+fn refuses_a_dot_segment_as_an_id() {
+    for id in ["..", ".", ""] {
+        let output = Command::new(binary())
+            .args([
+                "geo-audits",
+                "runs",
+                "list",
+                id,
+                "--api-key",
+                "test_key",
+                "--base-url",
+                "http://127.0.0.1:9/api/v1",
+                "--project-id",
+                "42",
+            ])
+            .output()
+            .unwrap();
+        assert!(!output.status.success(), "accepted {id:?}");
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("not empty, \".\" or \"..\""),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
 }
