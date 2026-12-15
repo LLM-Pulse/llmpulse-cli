@@ -3,7 +3,7 @@
   "info": {
     "title": "LLM Pulse API",
     "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access, fact_check_plan or on_demand_access), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.124.0",
+    "version": "1.125.0",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -1838,6 +1838,65 @@
                 }
               }
             }
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/competitors/content": {
+      "get": {
+        "tags": [
+          "Competitors"
+        ],
+        "summary": "List newly published competitor pages",
+        "x-llms-description": "Newly published pages from the project's competitors over the last 90 days, with project AI citation counts, KPIs, and per-competitor monitoring status.",
+        "operationId": "listCompetitorContent",
+        "x-mcp-tool": "list_competitor_content",
+        "description": "Lists newly published pages detected on tracked competitor domains, newest first, along with whether this project's AI answers already cite each page (`cited`, `citations_count`), summary KPIs, and monitoring status per competitor. History is retained for 90 days. Available on all plans (MCP via OAuth works on every plan; REST API keys require Scale or above, or a grant), on white-label portals, and requires GEO Audits read permission for team members. When two tracked competitors share the same canonical site, unfiltered pages attribute to the first competitor alphabetically (pass `competitor_id` to filter to a specific competitor).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/CompetitorContentRange"
+          },
+          {
+            "$ref": "#/components/parameters/CompetitorContentFrom"
+          },
+          {
+            "$ref": "#/components/parameters/CompetitorContentTo"
+          },
+          {
+            "$ref": "#/components/parameters/CompetitorContentCompetitorId"
+          },
+          {
+            "$ref": "#/components/parameters/CompetitorContentCited"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated newly published competitor pages with KPIs and monitoring status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorContentResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "422": {
             "$ref": "#/components/responses/UnprocessableEntity"
@@ -17449,6 +17508,51 @@
           "minimum": 1
         },
         "description": "A fact sheet id from GET /fact_check/sheets. Reads that fact sheet's results or facts instead of the checks against the brand's website. An id the project does not have returns 404 ERR_NOT_FOUND."
+      },
+      "CompetitorContentRange": {
+        "name": "range",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 90
+        },
+        "description": "Number of days to look back, today included (alternative to from/to, which win when both are given). At most 90. Default 30."
+      },
+      "CompetitorContentFrom": {
+        "name": "from",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        },
+        "description": "Start date (YYYY-MM-DD). Without from and to, the window is the last 30 days, today included; with only to, from is 30 days before today."
+      },
+      "CompetitorContentTo": {
+        "name": "to",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        },
+        "description": "End date (YYYY-MM-DD), inclusive. Defaults to today."
+      },
+      "CompetitorContentCompetitorId": {
+        "name": "competitor_id",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "description": "Filter newly published pages to one tracked competitor id in the project."
+      },
+      "CompetitorContentCited": {
+        "name": "cited",
+        "in": "query",
+        "schema": {
+          "type": "boolean"
+        },
+        "description": "When true, returns only newly published competitor pages already cited in this project's AI answers; when false, returns only uncited pages."
       },
       "BingSort": {
         "name": "sort",
@@ -34645,6 +34749,209 @@
                 "items": {
                   "$ref": "#/components/schemas/CompetitorSuggestion"
                 }
+              }
+            }
+          }
+        ]
+      },
+      "CompetitorContentKpis": {
+        "type": "object",
+        "required": [
+          "new_pages",
+          "publishing",
+          "cited",
+          "monitored",
+          "total_competitors"
+        ],
+        "properties": {
+          "new_pages": {
+            "type": "integer"
+          },
+          "publishing": {
+            "type": "integer"
+          },
+          "cited": {
+            "type": "integer"
+          },
+          "monitored": {
+            "type": "integer"
+          },
+          "total_competitors": {
+            "type": "integer"
+          }
+        }
+      },
+      "CompetitorContentSiteStatus": {
+        "type": "object",
+        "required": [
+          "competitor_id",
+          "brand_name",
+          "domain",
+          "host",
+          "status",
+          "known_pages",
+          "last_checked_at",
+          "redirects_to"
+        ],
+        "properties": {
+          "competitor_id": {
+            "type": "integer"
+          },
+          "brand_name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string",
+            "nullable": true
+          },
+          "host": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active",
+              "no_pages",
+              "blocked",
+              "failing",
+              "moved",
+              "not_monitored"
+            ]
+          },
+          "known_pages": {
+            "type": "integer",
+            "nullable": true
+          },
+          "last_checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "redirects_to": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "CompetitorContentPage": {
+        "type": "object",
+        "required": [
+          "id",
+          "competitor_id",
+          "competitor_name",
+          "host",
+          "url",
+          "first_seen_at",
+          "lastmod",
+          "cited",
+          "citations_count",
+          "source_id",
+          "app_url"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "competitor_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "competitor_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "host": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastmod": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "cited": {
+            "type": "boolean"
+          },
+          "citations_count": {
+            "type": "integer"
+          },
+          "source_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "app_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          }
+        }
+      },
+      "CompetitorContentResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PaginatedEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "competitor_id",
+              "cited",
+              "kpis",
+              "competitors",
+              "total_pages",
+              "data",
+              "app_url"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date"
+              },
+              "to": {
+                "type": "string",
+                "format": "date"
+              },
+              "competitor_id": {
+                "type": "integer",
+                "nullable": true
+              },
+              "cited": {
+                "type": "boolean",
+                "nullable": true
+              },
+              "kpis": {
+                "$ref": "#/components/schemas/CompetitorContentKpis"
+              },
+              "competitors": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CompetitorContentSiteStatus"
+                }
+              },
+              "total_pages": {
+                "type": "integer"
+              },
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CompetitorContentPage"
+                }
+              },
+              "app_url": {
+                "type": "string",
+                "format": "uri"
               }
             }
           }

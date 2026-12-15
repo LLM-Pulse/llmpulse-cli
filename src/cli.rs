@@ -1336,6 +1336,24 @@ pub enum CompetitorsCommand {
         #[arg(long)]
         query: Option<String>,
     },
+    /// Newly published pages from the project's competitors, with AI citation counts and monitoring status.
+    Content {
+        /// Days to look back (1 to 90, default 30).
+        #[arg(long)]
+        range: Option<u32>,
+        /// Start date (YYYY-MM-DD).
+        #[arg(long)]
+        from: Option<String>,
+        /// End date (YYYY-MM-DD).
+        #[arg(long)]
+        to: Option<String>,
+        /// Filter to one tracked competitor id.
+        #[arg(long)]
+        competitor_id: Option<u64>,
+        /// true: only cited pages; false: only uncited pages.
+        #[arg(long)]
+        cited: Option<bool>,
+    },
     Create(CompetitorCreateArgs),
     Update(CompetitorUpdateArgs),
     Delete {

@@ -1556,6 +1556,21 @@ async fn run_competitors(
             query.push_opt("query", search);
             list_get(client, global, "/competitors/suggestions", query).await
         }
+        CompetitorsCommand::Content {
+            range,
+            from,
+            to,
+            competitor_id,
+            cited,
+        } => {
+            let mut query = project_query(client)?;
+            query.push_opt("range", range);
+            query.push_opt("from", from);
+            query.push_opt("to", to);
+            query.push_opt("competitor_id", competitor_id);
+            query.push_opt("cited", cited);
+            list_get(client, global, "/competitors/content", query).await
+        }
         CompetitorsCommand::Create(args) => {
             let body = compact_object(json!({
                 "project_id": client.project_id()?,

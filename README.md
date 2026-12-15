@@ -13,7 +13,7 @@ The npm package installs the native binary for your platform. You can also downl
 To install from source with Cargo:
 
 ```bash
-cargo install --git https://github.com/LLM-Pulse/llmpulse-cli --tag v2.9.0 --locked
+cargo install --git https://github.com/LLM-Pulse/llmpulse-cli --tag v2.10.0 --locked
 ```
 
 You can also run the container locally:
@@ -84,7 +84,7 @@ llmpulse webhooks create \
 | `intelligence-tasks` | GEO Writer tasks, including `send-to-cms`, which sends a finished article or update to the connected WordPress site as a draft |
 | `cms` | Posts and pages of the project's connected WordPress site: list and get (`cms list` takes `--page` and `--per-page`, at most 50, but not `--all`) |
 | `geo-audits` | GEO audits: runs, findings, comparisons, issues and alerts |
-| `projects`, `prompts`, `competitors`, `collections` | Project setup, deletion and resource management, including manual prompt categorization and competitor suggestions |
+| `projects`, `prompts`, `competitors`, `collections` | Project setup, deletion and resource management, including manual prompt categorization, competitor suggestions, and competitor content |
 | `annotations` | Timeline annotation management |
 | `url-lists` | URL lists: list them with their citation numbers, read one with its summary and entries, create, update and delete them, and add or remove entries (`--entry` repeated, or `--entries-file` with a JSON array) |
 | `team` | Team members and pending invitations: list, invite, revoke and remove |

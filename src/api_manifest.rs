@@ -131,6 +131,7 @@ pub const SUPPORTED_REST_OPERATIONS: &[(&str, &str)] = &[
     ("POST", "/suggested_prompts/accept"),
     ("POST", "/suggested_prompts/reject"),
     ("GET", "/competitors/suggestions"),
+    ("GET", "/competitors/content"),
     ("POST", "/competitors"),
     ("PATCH", "/competitors/{id}"),
     ("DELETE", "/competitors/{id}"),
