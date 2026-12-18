@@ -3,7 +3,7 @@
   "info": {
     "title": "LLM Pulse API",
     "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access, fact_check_plan or on_demand_access), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.126.0",
+    "version": "1.128.0",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -148,7 +148,7 @@
     },
     {
       "name": "Site Crawler",
-      "description": "Enterprise technical SEO and GEO site crawler powered by Rust and DuckDB over EU R2 Parquet. Launch standard, URL-list or sitemap crawls with adaptive AIMD pacing, stream real-time telemetry, diff any two crawls, cross-join crawled pages with 30-day Agent Analytics server logs and LLM citations, decompress 30-day archived Markdown/HTML on demand, manage custom CSS/Regex/JSON-LD extractions and generate bulk Parquet/CSV.GZ exports. Not available on white-label portals (403 ERR_INTEGRATION_UNAVAILABLE)."
+      "description": "Enterprise technical SEO and GEO site crawler. Launch standard, URL-list or sitemap crawls with adaptive pacing, stream real-time telemetry, diff any two crawls, cross-join crawled pages with 30-day Agent Analytics server logs and LLM citations, inspect 30-day archived Markdown/HTML on demand, manage custom CSS/Regex/JSON-LD extractions and generate bulk Parquet/CSV.GZ exports. Not available on white-label portals (403 ERR_INTEGRATION_UNAVAILABLE)."
     },
     {
       "name": "Webhooks",
@@ -356,7 +356,7 @@
         "x-llms-description": "List all projects accessible to the API key.",
         "operationId": "listProjects",
         "x-mcp-tool": "list_projects",
-        "description": "All projects accessible with your API key. Pitch projects, one-off snapshots deleted 90 days after they are created, are left out unless pitch is include or only.",
+        "description": "All projects accessible with your API key. Pitch projects, one-off snapshots deleted 90 days after they are created (kept until deleted on a full white-label or embed account), are left out unless pitch is include or only.",
         "parameters": [
           {
             "name": "pitch",
@@ -853,7 +853,7 @@
         "operationId": "createProject",
         "x-mcp-tool": "create_project",
         "x-write": true,
-        "description": "Create a complete project in one call: project fields, prompts (queued for execution and categorization), collections tagging those prompts, competitors, weekly email subscription. With pitch true it creates a pitch project instead: a one-off snapshot for a prospect that runs once, takes no project slot and is deleted after 90 days unless converted; ERR_PLAN_REQUIRED when the account is below the Scale tier, on a trial or not an agency or platform account (error.meta.access says which), ERR_QUOTA_EXCEEDED when the month's pitch projects are used (error.meta.resets_on), ERR_INVALID_PARAM for more than 100 prompts or a domain the account tracks or pitched in the last 90 days. A prompt over 2,000 bytes returns ERR_INVALID_PARAM with error.meta.reason prompt_too_long before anything is created. Accounts billed per project type under a pricing agreement choose the project's type with project_type (such as core or lean; omitted, the account's default type), which sets its prompt cap and its price. The response lists same_domain_projects so an accidental duplicate is visible; it never blocks the create. Its prompts get their first answers within about 24 hours, as far as the account's allowance of AI answers for the cycle covers them; the rest run when the allowance resets. Idempotent via `external_identifier` (embed-enabled accounts only; replay returns 200 with the existing project). Requires a `read_write` scope API key.",
+        "description": "Create a complete project in one call: project fields, prompts (queued for execution and categorization), collections tagging those prompts, competitors, weekly email subscription. With pitch true it creates a pitch project instead: a one-off snapshot for a prospect that runs once, takes no project slot and is deleted after 90 days (kept until deleted on a full white-label or embed account) unless converted; ERR_PLAN_REQUIRED when the account is below the Scale tier, on a trial or not an agency or platform account (error.meta.access says which), ERR_QUOTA_EXCEEDED when the month's pitch projects are used (error.meta.resets_on), ERR_INVALID_PARAM for more than 100 prompts or a domain the account tracks or pitched in the last 90 days. A prompt over 2,000 bytes returns ERR_INVALID_PARAM with error.meta.reason prompt_too_long before anything is created. Accounts billed per project type under a pricing agreement choose the project's type with project_type (such as core or lean; omitted, the account's default type), which sets its prompt cap and its price. The response lists same_domain_projects so an accidental duplicate is visible; it never blocks the create. Its prompts get their first answers within about 24 hours, as far as the account's allowance of AI answers for the cycle covers them; the rest run when the allowance resets. Idempotent via `external_identifier` (embed-enabled accounts only; replay returns 200 with the existing project). Requires a `read_write` scope API key.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6263,7 +6263,7 @@
               "type": "boolean",
               "default": false
             },
-            "description": "Restrict to requests verified as authentic crawlers (served by the log analytics engine; returns empty in legacy PostgreSQL fallback)."
+            "description": "Restrict to requests verified as authentic crawlers."
           },
           {
             "name": "active_pages_only",
@@ -6272,7 +6272,7 @@
               "type": "boolean",
               "default": false
             },
-            "description": "Restrict to Active Pages (crawled URLs that also received search or AI referral traffic; served by the log analytics engine, returns empty in legacy PostgreSQL fallback)."
+            "description": "Restrict to Active Pages (crawled URLs that also received search or AI referral traffic)."
           },
           {
             "name": "sort",
@@ -6435,7 +6435,7 @@
               "type": "boolean",
               "default": false
             },
-            "description": "Restrict to requests verified as authentic crawlers (served by the log analytics engine; returns empty in legacy PostgreSQL fallback)."
+            "description": "Restrict to requests verified as authentic crawlers."
           },
           {
             "name": "active_pages_only",
@@ -6444,7 +6444,7 @@
               "type": "boolean",
               "default": false
             },
-            "description": "Restrict to Active Pages (crawled URLs that also received search or AI referral traffic; served by the log analytics engine, returns empty in legacy PostgreSQL fallback)."
+            "description": "Restrict to Active Pages (crawled URLs that also received search or AI referral traffic)."
           },
           {
             "$ref": "#/components/parameters/Output"
@@ -6469,6 +6469,269 @@
           },
           "422": {
             "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/agent_traffic/referrals": {
+      "get": {
+        "tags": [
+          "AI & Agent Traffic"
+        ],
+        "summary": "Crawl-to-Human-Referral Ratio by AI operator (Scale plan or above)",
+        "x-llms-description": "Crawl-to-Human-Referral Ratio comparing bot crawl volume against human referral visits by AI operator (OpenAI, Anthropic, Perplexity, Google, Bing) (Scale plan or above).",
+        "description": "Compares AI bot crawl volume against human referral visits by operator (OpenAI, Anthropic, Perplexity, Google, Bing), combining server-log human referrers and connected GA4 AI referral sessions. Supports output=flat and output=csv. Requires the Scale plan or above and a connected or imported agent traffic source.",
+        "operationId": "getAgentTrafficReferrals",
+        "x-mcp-tool": "get_agent_traffic_referrals",
+        "x-plan": "scale",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/Range"
+          },
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          },
+          {
+            "name": "dimension",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional Shared URL segmentation dimension slug."
+          },
+          {
+            "name": "segment",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional segment slug filter within the dimension."
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Crawl-to-human referral ratio by operator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTrafficReferralsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/agent_traffic/diagnostics": {
+      "get": {
+        "tags": [
+          "AI & Agent Traffic"
+        ],
+        "summary": "Agent crawl diagnostics & waste audit (Scale plan or above)",
+        "x-llms-description": "Crawl waste scorecard, exact HTTP status codes, bot verification audit (RFC 9421, IP CIDR, edge, unverified), TTFB latency histogram, content types, cache statuses, HTTP methods, and slowest URLs (Scale plan or above).",
+        "description": "Crawl health diagnostics for AI bots and search crawlers: waste scorecard (2xx/3xx/4xx/5xx), exact HTTP status codes, bot verification breakdown (RFC 9421, IP CIDR, edge, unverified), TTFB latency histogram, content-type buckets, cache statuses, HTTP methods, and slowest URLs. Requires the Scale plan or above and a connected or imported agent traffic source.",
+        "operationId": "getAgentTrafficDiagnostics",
+        "x-mcp-tool": "get_agent_traffic_diagnostics",
+        "x-plan": "scale",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/Range"
+          },
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          },
+          {
+            "name": "bot",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by bot slug (e.g. googlebot, oai_searchbot, gptbot)."
+          },
+          {
+            "name": "bot_category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ai_crawler",
+                "ai_assistant",
+                "ai_search",
+                "reference"
+              ]
+            },
+            "description": "Filter by bot intent category."
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by exact host."
+          },
+          {
+            "name": "dimension",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional Shared URL segmentation dimension slug."
+          },
+          {
+            "name": "segment",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional segment slug filter within the dimension."
+          },
+          {
+            "name": "verified_only",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Only include requests verified as authentic crawlers."
+          },
+          {
+            "$ref": "#/components/parameters/Granularity"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Agent crawl health diagnostics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTrafficDiagnosticsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/agent_traffic/exports": {
+      "post": {
+        "tags": [
+          "AI & Agent Traffic"
+        ],
+        "summary": "Create an Agent Analytics bulk export (Scale plan or above)",
+        "x-llms-description": "Create an Agent Analytics bulk export (csv.gz, csv, or Enterprise parquet) with a presigned download URL (Scale plan or above).",
+        "description": "Creates an Agent Analytics bulk export in EU R2 storage (csv.gz, csv, or Enterprise-only parquet) across 6 datasets (per_url, bots_summary, segments_breakdown, crawl_x_logs, diagnostics_waste, referrals_ratio). Self-Serve accounts export up to 14 days and Googlebot + OAI-SearchBot in csv.gz/csv; Enterprise unlocks all 47 bots, 180 days, parquet, and crawl_x_logs. Requires a read_write API key and the Scale plan or above.",
+        "operationId": "createAgentTrafficExport",
+        "x-mcp-tool": "create_agent_traffic_export",
+        "x-plan": "scale",
+        "x-write": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentTrafficExportCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Export created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTrafficExportResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/InsufficientScope"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/agent_traffic/exports/{export_id}": {
+      "get": {
+        "tags": [
+          "AI & Agent Traffic"
+        ],
+        "summary": "Get an Agent Analytics export status & download URL (Scale plan or above)",
+        "x-llms-description": "Poll an Agent Analytics export status and retrieve a fresh presigned download URL (Scale plan or above).",
+        "description": "Returns the status, row count, file size, expiry, and a fresh presigned download URL for a completed Agent Analytics export. Requires the Scale plan or above.",
+        "operationId": "getAgentTrafficExport",
+        "x-mcp-tool": "get_agent_traffic_export",
+        "x-plan": "scale",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "export_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Export public_id (e.g. aae_...)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Agent Analytics export metadata and download URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTrafficExportResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -9627,7 +9890,7 @@
         ],
         "summary": "Search Console content decay (Growth+)",
         "x-llms-description": "Pages or queries that lost the most clicks against the window of the same length just before the requested one, up to the last day Google has published; when Google's 25,000-row cap is reached, keys missing from the requested window are left out, not read as lost (Growth+).",
-        "description": "Pages (or queries, with dimension=query) that had at least min_clicks clicks in the window just before the requested one (previous_from to previous_to, the same length) and lost clicks since, biggest loss first, with clicks, impressions and average position in both windows. Use it to find the pages losing traffic and to tell lost rankings (a worse position) from lost demand (fewer impressions at a stable position). The requested window ends at compared_through, the last day Google has published when that is before to, so days Google has not filled in yet never read as a loss. Both windows must fit in Google's 487-day retention, or the request returns ERR_INVALID_PARAM. Reads Google's top 25,000 rows per window and property (truncated: true when reached); when the requested window reaches that cap, a page or query missing from it is left out rather than read as a loss. Requires a connected Search Console property (Growth+). Live reads only: under stored reads it returns ERR_INVALID_PARAM. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. With dimension=page, a URL with a fragment (/post/#section) is merged into its base URL in both windows; the query string stays.",
+        "description": "Pages (or queries, with dimension=query) that had at least min_clicks clicks in the window just before the requested one (previous_from to previous_to, the same length) and lost clicks since, biggest loss first, with clicks, impressions and average position in both windows. Use it to find the pages losing traffic and to tell lost rankings (a worse position) from lost demand (fewer impressions at a stable position). The requested window ends at compared_through, the last day Google has published when that is before to, so days Google has not filled in yet never read as a loss. Reads Google's top 25,000 rows per window and property (truncated: true when reached); when the requested window reaches that cap, a page or query missing from it is left out rather than read as a loss. Requires a connected Search Console property (Growth+). Live reads only: under stored reads it returns ERR_INVALID_PARAM. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. With dimension=page, a URL with a fragment (/post/#section) is merged into its base URL in both windows; the query string stays.",
         "operationId": "getSearchConsoleDecay",
         "x-mcp-tool": "get_search_console_decay",
         "x-plan": "growth",
@@ -10212,7 +10475,7 @@
         ],
         "summary": "Bing Webmaster Tools summary (Growth+)",
         "x-llms-description": "Bing Search clicks, impressions and CTR of the project's connected Bing Webmaster Tools site over a date range, from the daily totals synced once a day; Bing reports no position in them (Growth+).",
-        "description": "Bing Search clicks, impressions and ctr (a 0..1 fraction) of the project's connected Bing Webmaster Tools site over a date range, summed from the daily site totals synced once a day. Bing reports no average position in its daily totals. About 13 months of history are kept; data_through is the last day synced, and later days are missing, not zero. history_current is false right after the site was changed in Preferences > Project Settings > Connections and before its first sync: the totals are then zero and data_through and last_synced_at null. A connection whose sync_status is on_hold (Bing refused the stored API key, or the site is no longer verified) still answers from the data already synced. Requires a connected Bing Webmaster Tools site and the Growth plan or above; otherwise returns ERR_BING_WEBMASTER_NOT_CONNECTED (with meta.connect_url) or ERR_PLAN_REQUIRED.",
+        "description": "Bing Search clicks, impressions and ctr (a 0..1 fraction) of the project's connected Bing Webmaster Tools site over a date range, summed from the daily site totals synced once a day. Bing reports no average position in its daily totals. Synced history is retained indefinitely as daily syncs accumulate; data_through is the last day synced, and later days are missing, not zero. history_current is false right after the site was changed in Preferences > Project Settings > Connections and before its first sync: the totals are then zero and data_through and last_synced_at null. A connection whose sync_status is on_hold (Bing refused the stored API key, or the site is no longer verified) still answers from the data already synced. Requires a connected Bing Webmaster Tools site and the Growth plan or above; otherwise returns ERR_BING_WEBMASTER_NOT_CONNECTED (with meta.connect_url) or ERR_PLAN_REQUIRED.",
         "operationId": "getBingWebmasterSummary",
         "x-mcp-tool": "get_bing_webmaster_summary",
         "x-plan": "growth",
@@ -10263,7 +10526,7 @@
         ],
         "summary": "Bing Webmaster Tools time series (Growth+)",
         "x-llms-description": "Bing Search clicks, impressions and CTR of the connected Bing Webmaster Tools site bucketed by day, week or month, from the daily totals synced once a day (Growth+).",
-        "description": "Bing Search clicks, impressions and ctr (a 0..1 fraction) of the project's connected Bing Webmaster Tools site, bucketed by day, week (starting Monday) or month from the daily site totals synced once a day. Days without synced data are left out of the series, not reported as zero. Bing reports no average position in its daily totals. About 13 months of history are kept. history_current is false right after the site was changed and before its first sync: data is then empty. Requires a connected Bing Webmaster Tools site (ERR_BING_WEBMASTER_NOT_CONNECTED) and the Growth plan or above.",
+        "description": "Bing Search clicks, impressions and ctr (a 0..1 fraction) of the project's connected Bing Webmaster Tools site, bucketed by day, week (starting Monday) or month from the daily site totals synced once a day. Days without synced data are left out of the series, not reported as zero. Bing reports no average position in its daily totals. Synced history is retained indefinitely as daily syncs accumulate. history_current is false right after the site was changed and before its first sync: data is then empty. Requires a connected Bing Webmaster Tools site (ERR_BING_WEBMASTER_NOT_CONNECTED) and the Growth plan or above.",
         "operationId": "getBingWebmasterTimeseries",
         "x-mcp-tool": "get_bing_webmaster_timeseries",
         "x-plan": "growth",
@@ -14351,12 +14614,12 @@
           "Site Crawler"
         ],
         "summary": "Start a Site Crawler run",
-        "x-llms-description": "Launch a new Site Crawler run in standard, list (up to 100k seed URLs) or sitemap_only mode with adaptive AIMD pacing, or validate quota with dry_run=true.",
+        "x-llms-description": "Launch a new Site Crawler run in standard, list (up to 100k seed URLs) or sitemap_only mode with optional JavaScript rendering (off, smart, full) and adaptive pacing, or validate quota with dry_run=true.",
         "operationId": "startSiteCrawl",
         "x-mcp-tool": "start_site_crawl",
         "x-plan": "site_crawler_access",
         "x-write": true,
-        "description": "Starts a new Site Crawler run for the project in `standard`, `list`, or `sitemap_only` mode. Pass `dry_run: true` to validate monthly crawl envelope usage and RPS caps without starting a crawl.",
+        "description": "Starts a new Site Crawler run for the project in `standard`, `list`, or `sitemap_only` mode with optional JavaScript rendering (`render_mode`: `off`, `smart`, or `full`). Pass `dry_run: true` to validate monthly crawl envelope usage and RPS caps without starting a crawl.",
         "requestBody": {
           "required": true,
           "content": {
@@ -14381,6 +14644,19 @@
                       "list",
                       "sitemap_only"
                     ]
+                  },
+                  "render_mode": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "smart",
+                      "full"
+                    ]
+                  },
+                  "max_rendered_urls": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20000000
                   },
                   "max_urls": {
                     "type": "integer",
@@ -14476,6 +14752,13 @@
                     "mode": {
                       "type": "string"
                     },
+                    "render_mode": {
+                      "type": "string"
+                    },
+                    "max_rendered_urls": {
+                      "type": "integer",
+                      "nullable": true
+                    },
                     "start_url": {
                       "type": "string"
                     },
@@ -14546,7 +14829,7 @@
         "operationId": "getSiteCrawl",
         "x-mcp-tool": "get_site_crawl",
         "x-plan": "site_crawler_access",
-        "description": "Returns the complete summary for one crawl run (or `latest`), including category Health Scores, robots.txt diff and optional DuckDB overview distributions.",
+        "description": "Returns the complete summary for one crawl run (or `latest`), including category Health Scores, robots.txt diff and optional overview distributions.",
         "parameters": [
           {
             "name": "id",
@@ -14622,7 +14905,7 @@
           "Site Crawler"
         ],
         "summary": "Control an active Site Crawler run",
-        "x-llms-description": "Pause, resume, cancel (with optional partial Parquet finalization), or adjust live AIMD max_rps ceiling on an active Site Crawler run.",
+        "x-llms-description": "Pause, resume, cancel (optionally saving partial results), or adjust live max_rps ceiling on an active Site Crawler run.",
         "operationId": "controlSiteCrawl",
         "x-mcp-tool": "control_site_crawl",
         "x-plan": "site_crawler_access",
@@ -14720,11 +15003,11 @@
           "Site Crawler"
         ],
         "summary": "Get live Site Crawler telemetry",
-        "x-llms-description": "Read real-time crawl telemetry including phase, progress %, live AIMD req/s, origin TTFB p50/p95, 30-minute status buckets, recent URL stream and grouped error patterns.",
+        "x-llms-description": "Read real-time crawl telemetry including phase, progress %, live req/s, origin TTFB p50/p95, 30-minute status buckets, recent URL stream and grouped error patterns.",
         "operationId": "getSiteCrawlLiveTelemetry",
         "x-mcp-tool": "get_site_crawl_live_telemetry",
         "x-plan": "site_crawler_access",
-        "description": "Returns a real-time telemetry snapshot from the Rust crawler / Redis with zero Postgres write overhead.",
+        "description": "Returns a real-time telemetry snapshot for an active or recently finished crawl run.",
         "parameters": [
           {
             "name": "id",
@@ -15190,12 +15473,12 @@
         "tags": [
           "Site Crawler"
         ],
-        "summary": "Query crawled URLs in DuckDB",
-        "x-llms-description": "Query crawled URLs with structured AND/OR filter_groups, presets, natural-language nl_query, URL segment filters, sorting and column projection directly over Parquet in DuckDB.",
+        "summary": "Query crawled URLs",
+        "x-llms-description": "Query crawled URLs with structured AND/OR filter_groups, presets, natural-language nl_query, URL segment filters, sorting and column projection.",
         "operationId": "querySiteCrawlUrls",
         "x-mcp-tool": "query_site_crawl_urls",
         "x-plan": "site_crawler_access",
-        "description": "Read-only POST endpoint that queries crawled URLs in DuckDB using structured AND/OR filters, presets, or natural-language queries. Supports `output=flat` and `output=csv`.",
+        "description": "Read-only POST endpoint that queries crawled URLs using structured AND/OR filters, presets, or natural-language queries. Supports `output=flat` and `output=csv`.",
         "parameters": [
           {
             "name": "id",
@@ -15471,6 +15754,9 @@
                     "has_html_archive": {
                       "type": "boolean"
                     },
+                    "has_rendered_html": {
+                      "type": "boolean"
+                    },
                     "js_parity": {
                       "type": "object",
                       "nullable": true
@@ -15500,7 +15786,7 @@
         "operationId": "getSiteCrawlSegments",
         "x-mcp-tool": "get_site_crawl_segments",
         "x-plan": "site_crawler_access",
-        "description": "Evaluates a project's Shared URL Segmentation dimension against the crawl run in DuckDB. Supports `output=flat` and `output=csv`.",
+        "description": "Evaluates a project's Shared URL Segmentation dimension against the crawl run. Supports `output=flat` and `output=csv`.",
         "parameters": [
           {
             "name": "id",
@@ -15589,7 +15875,7 @@
         "operationId": "getSiteCrawlLogsJoin",
         "x-mcp-tool": "get_site_crawl_logs_join",
         "x-plan": "site_crawler_access",
-        "description": "Cross-joins the crawl's `pages.parquet` with Agent Analytics server logs on `url_hash` inside DuckDB.",
+        "description": "Cross-joins crawled pages with Agent Analytics server logs to measure bot coverage, crawl waste and orphan URLs.",
         "parameters": [
           {
             "name": "id",
@@ -15694,7 +15980,7 @@
         "operationId": "getSiteCrawlInlinks",
         "x-mcp-tool": "get_site_crawl_inlinks",
         "x-plan": "site_crawler_access",
-        "description": "Lists internal body inlinks to a target URL from `inlinks.parquet`. Supports `output=flat` and `output=csv`.",
+        "description": "Lists internal body inlinks pointing to a target URL. Supports `output=flat` and `output=csv`.",
         "parameters": [
           {
             "name": "id",
@@ -15797,11 +16083,11 @@
           "Site Crawler"
         ],
         "summary": "Fetch archived page Markdown or HTML (+ optional diff)",
-        "x-llms-description": "Decompress a crawled page on the fly from the 30-day zstd HTML archive in EU R2 as clean Markdown or raw HTML, with optional unified Markdown diff against compare_run_id.",
+        "x-llms-description": "Retrieve a crawled page (raw HTTP or JavaScript-rendered) from the 30-day HTML archive as clean Markdown or HTML, with optional unified diff against compare_run_id or raw vs rendered HTML.",
         "operationId": "getSiteCrawlPageContent",
         "x-mcp-tool": "get_site_crawl_page_content",
         "x-plan": "site_crawler_access",
-        "description": "Reads a single crawled page from the 30-day zstd-compressed EU R2 HTML archive via HTTP Range request, returning clean Markdown (`content_format=markdown`) or HTML, plus an optional unified diff against `compare_run_id`.",
+        "description": "Reads a single crawled page from the 30-day HTML archive (`source=raw` or `source=rendered`), returning clean Markdown (`content_format=markdown`) or HTML, plus an optional unified diff against `compare_run_id` (`diff_mode=previous_run`) or between raw HTTP and JavaScript-rendered HTML (`diff_mode=raw_vs_rendered`).",
         "parameters": [
           {
             "name": "id",
@@ -15838,6 +16124,29 @@
                 "html"
               ],
               "default": "markdown"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "raw",
+                "rendered"
+              ],
+              "default": "raw"
+            }
+          },
+          {
+            "name": "diff_mode",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "previous_run",
+                "raw_vs_rendered"
+              ]
             }
           },
           {
@@ -15880,8 +16189,29 @@
                     "found": {
                       "type": "boolean"
                     },
+                    "path": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "url_hash": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "format": {
                       "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "has_rendered_html": {
+                      "type": "boolean"
+                    },
+                    "raw_html_bytes": {
+                      "type": "integer"
+                    },
+                    "rendered_html_bytes": {
+                      "type": "integer",
+                      "nullable": true
                     },
                     "compare_run_id": {
                       "type": "integer",
@@ -16114,12 +16444,12 @@
           "Site Crawler"
         ],
         "summary": "Re-run custom extractions on 30-day HTML archive",
-        "x-llms-description": "Re-evaluate all project CSS, Regex and JSON-LD custom extractions retroactively across the 30-day compressed HTML archive of a completed crawl run.",
+        "x-llms-description": "Re-evaluate all project CSS, Regex and JSON-LD custom extractions retroactively across the 30-day raw or JavaScript-rendered HTML archive of a completed crawl run.",
         "operationId": "runSiteCrawlExtractions",
         "x-mcp-tool": "run_site_crawl_extractions",
         "x-plan": "site_crawler_access",
         "x-write": true,
-        "description": "Scans archived HTML bundles in EU R2 for the crawl run and regenerates `custom_extracts.parquet`.",
+        "description": "Scans archived raw or JavaScript-rendered HTML snapshots (`source=raw|rendered`) for the crawl run and regenerates custom extraction results.",
         "parameters": [
           {
             "name": "id",
@@ -16142,6 +16472,13 @@
                 "properties": {
                   "project_id": {
                     "type": "integer"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "raw",
+                      "rendered"
+                    ]
                   }
                 }
               }
@@ -16209,12 +16546,12 @@
           "Site Crawler"
         ],
         "summary": "Create a Site Crawler bulk export",
-        "x-llms-description": "Generate a bulk Parquet or gzipped CSV export (urls, logs_join, inlinks, issues, or hreflang) in DuckDB and upload it to EU R2 with a presigned download URL.",
+        "x-llms-description": "Generate a bulk Parquet or gzipped CSV export (urls, logs_join, inlinks, issues, or hreflang) with a signed download URL.",
         "operationId": "createSiteCrawlExport",
         "x-mcp-tool": "create_site_crawl_export",
         "x-plan": "site_crawler_access",
         "x-write": true,
-        "description": "Creates an async (or inline for small files) DuckDB export uploaded to EU R2.",
+        "description": "Creates an async (or inline for small files) bulk export in Parquet or gzipped CSV format.",
         "parameters": [
           {
             "name": "id",
@@ -16359,11 +16696,11 @@
           "Site Crawler"
         ],
         "summary": "Get Site Crawler export status & download URL",
-        "x-llms-description": "Poll a Site Crawler bulk export and obtain a fresh presigned EU R2 download URL once completed.",
+        "x-llms-description": "Poll a Site Crawler bulk export and obtain a fresh download URL once completed.",
         "operationId": "getSiteCrawlExport",
         "x-mcp-tool": "get_site_crawl_export",
         "x-plan": "site_crawler_access",
-        "description": "Returns the current status, row count, file size and a fresh presigned EU R2 download URL for an export.",
+        "description": "Returns the current status, row count, file size and a fresh download URL for an export.",
         "parameters": [
           {
             "name": "id",
@@ -17536,10 +17873,9 @@
         "in": "query",
         "schema": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 487
+          "minimum": 1
         },
-        "description": "Number of days to look back, today included (alternative to from/to, which win when both are given). At most 487, Google's retention. A value that is not a plain positive number returns 422 ERR_INVALID_PARAM even beside from/to."
+        "description": "Number of days to look back, today included (alternative to from/to, which win when both are given). No upper window limit; synced Search Console history is retained indefinitely while live Google reads cover Google's 16-month retention. A value that is not a plain positive number returns 422 ERR_INVALID_PARAM even beside from/to."
       },
       "BingFrom": {
         "name": "from",
@@ -17564,10 +17900,9 @@
         "in": "query",
         "schema": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 487
+          "minimum": 1
         },
-        "description": "Number of days to look back, today included (alternative to from/to, which win when both are given). At most 487, the window the Search Console endpoints accept; about 13 months of Bing data are kept. A value that is not a plain positive number returns 422 ERR_INVALID_PARAM even beside from/to."
+        "description": "Number of days to look back, today included (alternative to from/to, which win when both are given). No upper window limit; synced Bing history is retained indefinitely as daily syncs accumulate. A value that is not a plain positive number returns 422 ERR_INVALID_PARAM even beside from/to."
       },
       "FactCheckRunId": {
         "name": "run_id",
@@ -18213,7 +18548,7 @@
         }
       },
       "ServiceUnavailable": {
-        "description": "Upstream provider unavailable, retry after the number of seconds in the Retry-After header: Google's own value when it sent one, otherwise 900 after a quota error and 60 after an outage",
+        "description": "Connected service unavailable, retry after the number of seconds in the Retry-After header: Google's own value when it sent one, otherwise 900 after a quota error and 60 after an outage",
         "headers": {
           "Retry-After": {
             "description": "Seconds to wait before retrying",
@@ -18640,7 +18975,7 @@
             "type": "string",
             "format": "date-time",
             "nullable": true,
-            "description": "When a pitch project is deleted, with its data, unless it is converted first. Null for a tracked project"
+            "description": "When a pitch project is deleted, with its data, unless it is converted first. Null for a tracked project, and for a pitch project on a full white-label or embed account, which is kept until someone deletes it"
           }
         }
       },
@@ -22678,7 +23013,6 @@
             "type": "string",
             "enum": [
               "self_serve",
-              "grandfathered",
               "enterprise"
             ]
           },
@@ -22819,7 +23153,6 @@
             "type": "string",
             "enum": [
               "self_serve",
-              "grandfathered",
               "enterprise"
             ]
           },
@@ -22840,6 +23173,409 @@
             "items": {
               "$ref": "#/components/schemas/AgentTrafficSegmentSummary"
             }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentTrafficReferralOperator": {
+        "type": "object",
+        "properties": {
+          "operator": {
+            "type": "string"
+          },
+          "bot_requests": {
+            "type": "integer"
+          },
+          "human_referrals": {
+            "type": "integer"
+          },
+          "ratio_bot_to_human": {
+            "type": "number",
+            "nullable": true
+          }
+        }
+      },
+      "AgentTrafficReferralsResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "self_serve",
+              "enterprise"
+            ]
+          },
+          "clamped": {
+            "type": "boolean"
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "total_bot_requests": {
+                "type": "integer"
+              },
+              "human_referrals": {
+                "type": "integer"
+              },
+              "unique_urls": {
+                "type": "integer"
+              }
+            }
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentTrafficReferralOperator"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentTrafficDiagnosticsResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "self_serve",
+              "enterprise"
+            ]
+          },
+          "clamped": {
+            "type": "boolean"
+          },
+          "waste_scorecard": {
+            "type": "object",
+            "properties": {
+              "total_requests": {
+                "type": "integer"
+              },
+              "healthy_2xx": {
+                "type": "integer"
+              },
+              "redirects_3xx": {
+                "type": "integer"
+              },
+              "client_errors_4xx": {
+                "type": "integer"
+              },
+              "server_errors_5xx": {
+                "type": "integer"
+              },
+              "waste_requests": {
+                "type": "integer"
+              },
+              "waste_pct": {
+                "type": "number"
+              }
+            }
+          },
+          "status_codes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "status_code": {
+                  "type": "integer"
+                },
+                "requests": {
+                  "type": "integer"
+                },
+                "share_pct": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "verification_methods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "method": {
+                  "type": "string"
+                },
+                "requests": {
+                  "type": "integer"
+                },
+                "share_pct": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "ttfb_distribution": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "bucket": {
+                  "type": "string"
+                },
+                "requests": {
+                  "type": "integer"
+                },
+                "share_pct": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "content_types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "content_type": {
+                  "type": "string"
+                },
+                "requests": {
+                  "type": "integer"
+                },
+                "share_pct": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "cache_statuses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cache_status": {
+                  "type": "string"
+                },
+                "requests": {
+                  "type": "integer"
+                },
+                "share_pct": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "http_methods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "http_method": {
+                  "type": "string"
+                },
+                "requests": {
+                  "type": "integer"
+                },
+                "share_pct": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "top_slow_urls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "host": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "requests": {
+                  "type": "integer"
+                },
+                "avg_ttfb_ms": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "errors": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentTrafficExportCreateRequest": {
+        "type": "object",
+        "required": [
+          "project_id"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "dataset": {
+            "type": "string",
+            "enum": [
+              "per_url",
+              "bots_summary",
+              "segments_breakdown",
+              "crawl_x_logs",
+              "diagnostics_waste",
+              "referrals_ratio"
+            ],
+            "default": "per_url"
+          },
+          "file_format": {
+            "type": "string",
+            "enum": [
+              "csv.gz",
+              "csv",
+              "parquet"
+            ],
+            "default": "csv.gz"
+          },
+          "range": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "bot": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "bot_category": {
+            "type": "string",
+            "enum": [
+              "ai_crawler",
+              "ai_assistant",
+              "ai_search",
+              "reference"
+            ]
+          },
+          "host": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "2xx",
+              "3xx",
+              "4xx",
+              "5xx"
+            ]
+          },
+          "verified_only": {
+            "type": "boolean",
+            "default": false
+          },
+          "active_pages_only": {
+            "type": "boolean",
+            "default": false
+          },
+          "path": {
+            "type": "string"
+          },
+          "path_match": {
+            "type": "string",
+            "enum": [
+              "contains",
+              "exact"
+            ],
+            "default": "contains"
+          },
+          "dimension": {
+            "type": "string"
+          },
+          "segment": {
+            "type": "string"
+          },
+          "inline": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "AgentTrafficExportResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "export_id": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "integer"
+          },
+          "dataset": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "processing",
+              "completed",
+              "failed"
+            ]
+          },
+          "rows_exported": {
+            "type": "integer"
+          },
+          "file_bytes": {
+            "type": "integer"
+          },
+          "download_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "error_message": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           },
           "request_id": {
             "type": "string"
@@ -24276,7 +25012,7 @@
           "pitch": {
             "type": "boolean",
             "default": false,
-            "description": "Create a pitch project, a one-off snapshot for a prospect. It runs its prompts once across the account's AI models right away, takes no project slot and its prompts do not count against the prompt quota, and it is deleted 90 days later unless converted by sending pitch false to PATCH /projects/{id}. It uses one of the month's pitch projects (GET /account, limits.pitch_projects), needs an agency or platform account (GET /account, limits.pitch_projects.access) and a paid subscription on the Scale tier or higher, takes 1 to 100 prompts, and cannot use a domain the account already tracks or pitched in the last 90 days. execute_prompts_immediately must not be false"
+            "description": "Create a pitch project, a one-off snapshot for a prospect. It runs its prompts once across the account's AI models right away, takes no project slot and its prompts do not count against the prompt quota, and it is deleted 90 days later (kept until deleted on a full white-label or embed account) unless converted by sending pitch false to PATCH /projects/{id}. It uses one of the month's pitch projects (GET /account, limits.pitch_projects), needs an agency or platform account (GET /account, limits.pitch_projects.access) and a paid subscription on the Scale tier or higher, takes 1 to 100 prompts, and cannot use a domain the account already tracks or pitched in the last 90 days. execute_prompts_immediately must not be false"
           },
           "project_type": {
             "type": "string",

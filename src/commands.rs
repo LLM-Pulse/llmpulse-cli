@@ -2024,6 +2024,71 @@ async fn run_agent_traffic(
                 true,
             )
         }
+        AgentTrafficCommand::Referrals(args) => {
+            let mut query = project_query(client)?;
+            add_dates(&mut query, &args.dates, true);
+            query.push_opt("dimension", args.dimension.as_deref());
+            query.push_opt("segment", args.segment.as_deref());
+            print_response(
+                client.get("/agent_traffic/referrals", &query).await?,
+                global.output,
+                true,
+            )
+        }
+        AgentTrafficCommand::Diagnostics(args) => {
+            let mut query = project_query(client)?;
+            add_dates(&mut query, &args.dates, true);
+            query.push_opt("bot", args.bot.as_deref());
+            query.push_opt("bot_category", args.bot_category.as_deref());
+            query.push_opt("host", args.host.as_deref());
+            query.push_opt("dimension", args.dimension.as_deref());
+            query.push_opt("segment", args.segment.as_deref());
+            query.push_bool("verified_only", args.verified_only);
+            query.push_opt("granularity", args.granularity.as_deref());
+            print_response(
+                client.get("/agent_traffic/diagnostics", &query).await?,
+                global.output,
+                false,
+            )
+        }
+        AgentTrafficCommand::Export(args) => {
+            let project_id = client.project_id()?;
+            let body = compact_object(json!({
+                "project_id": project_id,
+                "dataset": args.dataset,
+                "file_format": args.file_format,
+                "range": args.filters.dates.range,
+                "from": args.filters.dates.from,
+                "to": args.filters.dates.to,
+                "bot": args.filters.bot,
+                "company": args.filters.company,
+                "bot_category": args.bot_category,
+                "host": args.filters.host,
+                "path": args.filters.path,
+                "path_match": args.filters.path_match,
+                "status": args.filters.status,
+                "dimension": args.filters.dimension,
+                "segment": args.segment,
+                "verified_only": args.filters.verified_only.then_some(true),
+                "active_pages_only": args.filters.active_pages_only.then_some(true),
+                "inline": args.inline.then_some(true),
+            }));
+            print_response(
+                client.post("/agent_traffic/exports", body).await?,
+                global.output,
+                false,
+            )
+        }
+        AgentTrafficCommand::ExportStatus { export_id } => {
+            let query = project_query(client)?;
+            print_response(
+                client
+                    .get(&format!("/agent_traffic/exports/{export_id}"), &query)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
     }
 }
 
@@ -3114,6 +3179,8 @@ async fn run_crawl(client: &ApiClient, global: &GlobalArgs, command: CrawlComman
                 "project_id": project_id,
                 "start_url": args.start_url,
                 "mode": args.mode,
+                "render_mode": args.render_mode,
+                "max_rendered_urls": args.max_rendered_urls,
                 "max_urls": args.max_urls,
                 "max_depth": args.max_depth,
                 "max_rps": args.max_rps,
@@ -3405,6 +3472,8 @@ async fn run_crawl(client: &ApiClient, global: &GlobalArgs, command: CrawlComman
             url_id,
             path,
             content_format,
+            source,
+            diff_mode,
             max_chars,
             compare_run_id,
         } => {
@@ -3412,6 +3481,8 @@ async fn run_crawl(client: &ApiClient, global: &GlobalArgs, command: CrawlComman
             query.push_opt("url_id", url_id);
             query.push_opt("path", path);
             query.push_opt("content_format", content_format);
+            query.push_opt("source", source);
+            query.push_opt("diff_mode", diff_mode);
             query.push_opt("max_chars", max_chars);
             query.push_opt("compare_run_id", compare_run_id);
             print_response(
@@ -3466,14 +3537,15 @@ async fn run_crawl(client: &ApiClient, global: &GlobalArgs, command: CrawlComman
                     false,
                 )
             }
-            CrawlExtractionsCommand::Run { id } => {
+            CrawlExtractionsCommand::Run { id, source } => {
                 let project_id = client.project_id()?;
+                let body = compact_object(json!({
+                    "project_id": project_id,
+                    "source": source,
+                }));
                 print_response(
                     client
-                        .post(
-                            &format!("/site_crawls/{id}/extractions/run"),
-                            json!({ "project_id": project_id }),
-                        )
+                        .post(&format!("/site_crawls/{id}/extractions/run"), body)
                         .await?,
                     global.output,
                     false,

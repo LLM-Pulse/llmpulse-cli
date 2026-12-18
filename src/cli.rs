@@ -2202,6 +2202,17 @@ pub enum AgentTrafficCommand {
     Urls(AgentTrafficUrlsArgs),
     /// Summarize AI bot and search crawler traffic by Shared URL Segmentation.
     Segments(AgentTrafficSegmentsArgs),
+    /// Compare AI bot crawls against human AI referral visits by operator.
+    Referrals(AgentTrafficReferralsArgs),
+    /// Inspect AI bot crawl health, exact HTTP codes, verification methods, and TTFB.
+    Diagnostics(AgentTrafficDiagnosticsArgs),
+    /// Create a bulk CSV or Parquet Agent Analytics export in EU R2.
+    Export(AgentTrafficExportArgs),
+    /// Retrieve status and signed download URL for an Agent Analytics export.
+    ExportStatus {
+        /// Public export identifier (e.g. aae_...).
+        export_id: String,
+    },
 }
 
 #[derive(Clone, Debug, Args)]
@@ -2246,6 +2257,52 @@ pub struct AgentTrafficUrlsArgs {
 pub struct AgentTrafficSegmentsArgs {
     #[command(flatten)]
     pub filters: AgentTrafficFilterArgs,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct AgentTrafficReferralsArgs {
+    #[command(flatten)]
+    pub dates: DateArgs,
+    #[arg(long)]
+    pub dimension: Option<String>,
+    #[arg(long)]
+    pub segment: Option<String>,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct AgentTrafficDiagnosticsArgs {
+    #[command(flatten)]
+    pub dates: DateArgs,
+    #[arg(long)]
+    pub bot: Option<String>,
+    #[arg(long, value_parser = ["ai_crawler", "ai_assistant", "ai_search", "reference"])]
+    pub bot_category: Option<String>,
+    #[arg(long)]
+    pub host: Option<String>,
+    #[arg(long)]
+    pub dimension: Option<String>,
+    #[arg(long)]
+    pub segment: Option<String>,
+    #[arg(long)]
+    pub verified_only: bool,
+    #[arg(long, value_parser = ["day", "week", "month"])]
+    pub granularity: Option<String>,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct AgentTrafficExportArgs {
+    #[command(flatten)]
+    pub filters: AgentTrafficFilterArgs,
+    #[arg(long, default_value = "per_url", value_parser = ["per_url", "bots_summary", "segments_breakdown", "crawl_x_logs", "diagnostics_waste", "referrals_ratio"])]
+    pub dataset: String,
+    #[arg(long, default_value = "csv.gz", value_parser = ["csv.gz", "csv", "parquet"])]
+    pub file_format: String,
+    #[arg(long, value_parser = ["ai_crawler", "ai_assistant", "ai_search", "reference"])]
+    pub bot_category: Option<String>,
+    #[arg(long)]
+    pub segment: Option<String>,
+    #[arg(long)]
+    pub inline: bool,
 }
 
 #[derive(Clone, Debug, Subcommand)]
@@ -2433,7 +2490,7 @@ pub enum CrawlCommand {
         #[arg(long)]
         offset: Option<u32>,
     },
-    /// Fetch archived Markdown or raw HTML (30-day archive) with optional diff vs compare_run_id.
+    /// Fetch archived raw or rendered Markdown/HTML (30-day archive) with optional diff.
     PageContent {
         id: String,
         #[arg(long)]
@@ -2442,6 +2499,10 @@ pub enum CrawlCommand {
         path: Option<String>,
         #[arg(long, value_parser = ["markdown", "html"])]
         content_format: Option<String>,
+        #[arg(long, value_parser = ["raw", "rendered"])]
+        source: Option<String>,
+        #[arg(long, value_parser = ["previous_run", "raw_vs_rendered"])]
+        diff_mode: Option<String>,
         #[arg(long)]
         max_chars: Option<u32>,
         #[arg(long)]
@@ -2464,6 +2525,10 @@ pub struct CrawlStartArgs {
     pub start_url: Option<String>,
     #[arg(long, value_parser = ["standard", "list", "sitemap_only"])]
     pub mode: Option<String>,
+    #[arg(long, value_parser = ["off", "smart", "full"])]
+    pub render_mode: Option<String>,
+    #[arg(long)]
+    pub max_rendered_urls: Option<u64>,
     #[arg(long)]
     pub max_urls: Option<u64>,
     #[arg(long)]
@@ -2562,7 +2627,11 @@ pub enum CrawlExtractionsCommand {
         yes: bool,
     },
     /// Re-run all project custom extractions retroactively over the 30-day HTML archive.
-    Run { id: String },
+    Run {
+        id: String,
+        #[arg(long, value_parser = ["raw", "rendered"])]
+        source: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, Args)]
