@@ -34,6 +34,7 @@ pub const SUPPORTED_REST_OPERATIONS: &[(&str, &str)] = &[
     ("GET", "/search_console/brand_split"),
     ("GET", "/search_console/ai_visibility_gaps"),
     ("GET", "/search_console/ai_comparison"),
+    ("GET", "/search_console/bing_comparison"),
     ("GET", "/search_console/schema"),
     ("POST", "/search_console/query"),
     ("GET", "/bing_webmaster/summary"),

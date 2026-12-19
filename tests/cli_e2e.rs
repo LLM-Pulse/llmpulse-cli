@@ -107,7 +107,7 @@ fn reports_the_rust_cli_version() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8(output.stdout).unwrap().trim(),
-        "llmpulse 2.12.0"
+        "llmpulse 2.13.0"
     );
 }
 
@@ -1107,6 +1107,43 @@ fn queries_search_console_ai_comparison_with_filters() {
     assert!(request.path.contains("search_type=webMultimodal"));
     assert!(request.path.contains("view=gaps"));
     assert!(request.path.contains("country=usa"));
+    handle.join().unwrap();
+}
+
+#[test]
+fn queries_the_google_vs_bing_comparison_of_one_bing_site() {
+    let (base_url, receiver, handle) =
+        mock_server(200, r#"{"data":[],"total":0,"page":1,"per_page":20}"#);
+    let output = run(
+        &base_url,
+        &[
+            "search-console",
+            "bing-comparison",
+            "--site",
+            "https://example.com/",
+            "--dimension",
+            "query",
+            "--presence",
+            "google_only",
+            "--project-id",
+            "42",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let request = receiver.recv().unwrap();
+    assert_eq!(request.method, "GET");
+    assert!(
+        request
+            .path
+            .starts_with("/api/v1/search_console/bing_comparison?")
+    );
+    assert!(request.path.contains("site=https%3A%2F%2Fexample.com%2F"));
+    assert!(request.path.contains("dimension=query"));
+    assert!(request.path.contains("presence=google_only"));
     handle.join().unwrap();
 }
 

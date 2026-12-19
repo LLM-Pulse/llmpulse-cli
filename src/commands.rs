@@ -844,6 +844,18 @@ async fn run_search_console(
             query.push_opt("min_impressions", args.min_impressions);
             return list_get(client, global, "/search_console/ai_comparison", query).await;
         }
+        SearchConsoleCommand::BingComparison(args) => {
+            let mut query = project_query(client)?;
+            add_dates(&mut query, &args.dates, true);
+            query.push_opt("property", args.property);
+            query.push_opt("site", args.site);
+            query.push_opt("dimension", args.dimension);
+            query.push_opt("presence", args.presence);
+            query.push_opt("search", args.search);
+            query.push_opt("sort", args.sort);
+            query.push_opt("direction", args.direction);
+            return list_get(client, global, "/search_console/bing_comparison", query).await;
+        }
         SearchConsoleCommand::Summary(args) => ("/search_console/summary", args, false),
         SearchConsoleCommand::Timeseries(args) => ("/search_console/timeseries", args, false),
         SearchConsoleCommand::Queries(args) => ("/search_console/queries", args, true),
@@ -900,6 +912,7 @@ async fn run_bing_webmaster(
     };
     let mut query = project_query(client)?;
     add_dates(&mut query, &args.dates, true);
+    query.push_opt("site", args.site);
     query.push_opt("granularity", args.granularity);
     query.push_opt("sort", args.sort);
     if list {

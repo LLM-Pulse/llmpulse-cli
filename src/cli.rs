@@ -677,6 +677,8 @@ pub enum SearchConsoleCommand {
     AiVisibilityGaps(SearchConsoleArgs),
     /// Compare Generative AI vs Classic (non-AI) Search across totals, devices, countries, sections and pages.
     AiComparison(SearchConsoleAiComparisonArgs),
+    /// Google and Bing pages (or queries) matched row by row, with each engine's clicks, impressions and position.
+    BingComparison(SearchConsoleBingComparisonArgs),
     /// Show connected Search Console properties and the native searchAnalytics.query JSON format.
     Schema,
     /// Run one live, read-only query in Google Search Console's native searchAnalytics.query JSON format.
@@ -728,6 +730,33 @@ pub struct SearchConsoleAiComparisonArgs {
     pub min_impressions: Option<u32>,
 }
 
+#[derive(Clone, Debug, Default, Args)]
+pub struct SearchConsoleBingComparisonArgs {
+    #[command(flatten)]
+    pub dates: DateArgs,
+    /// Property id to read (default: the primary one), or a comma-separated list or all to combine several.
+    #[arg(long)]
+    pub property: Option<String>,
+    /// Connected Bing site URL, exactly as connected (default: the primary site).
+    #[arg(long)]
+    pub site: Option<String>,
+    /// Compare page (default) or query rows.
+    #[arg(long)]
+    pub dimension: Option<String>,
+    /// Rows to keep: all (default), both, google_only or bing_only.
+    #[arg(long)]
+    pub presence: Option<String>,
+    /// Case-insensitive substring filter on the page URL or query.
+    #[arg(long)]
+    pub search: Option<String>,
+    /// Sort key: clicks (default), google_clicks, bing_clicks, google_impressions, bing_impressions or bing_share.
+    #[arg(long)]
+    pub sort: Option<String>,
+    /// Sort direction: asc or desc (default: desc).
+    #[arg(long)]
+    pub direction: Option<String>,
+}
+
 #[derive(Clone, Debug, Args)]
 pub struct SearchConsoleQueryArgs {
     /// Optional single connected Search Console property id (omit for primary).
@@ -752,6 +781,9 @@ pub struct SearchConsoleQuerySource {
 pub struct BingWebmasterArgs {
     #[command(flatten)]
     pub dates: DateArgs,
+    /// Connected Bing site URL, exactly as connected (default: the primary site).
+    #[arg(long)]
+    pub site: Option<String>,
     /// Timeseries: day (default), week or month.
     #[arg(long)]
     pub granularity: Option<String>,

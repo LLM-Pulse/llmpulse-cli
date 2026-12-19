@@ -3,7 +3,7 @@
   "info": {
     "title": "LLM Pulse API",
     "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access, fact_check_plan or on_demand_access), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.128.0",
+    "version": "1.129.0",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -9201,7 +9201,7 @@
         ],
         "summary": "Search Console summary (Growth+)",
         "x-llms-description": "Google Search Console headline totals (impressions, clicks, CTR, average position) for a date range, with an optional country, device, page, query, searchAppearance or property breakdown (property: one row per property read, with a property list or property=all). With filters and no dimension the totals are the complete filtered figure; breakdown rows are capped and can differ from the totals. Requires a connected GSC property (Growth+).",
-        "description": "Google Search Console headline totals (impressions, clicks, ctr as a 0..1 fraction, average position) for the project over a date range. Pass dimension=country, device, page, query or searchAppearance to also receive the breakdown aggregated over the range, capped by limit, or dimension=property for one row per property read (with a property list or property=all). With filters and no dimension, totals are the complete figure Google reports for that filter. Breakdown rows are capped by limit and by Google's 25,000-row maximum; breakdown_truncated: true means rows were left out. Query rows exclude anonymized queries, and page and searchAppearance rows are counted per page rather than per property, so breakdown rows can differ from the totals. Requires the project to have a connected Search Console property and the Growth plan or above; otherwise returns ERR_SEARCH_CONSOLE_NOT_CONNECTED or ERR_PLAN_REQUIRED. X-Search-Console-Backend identifies stored or live reads. Stored reads use synced data without contacting Google. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. A page URL that Google reports with a fragment (/post/#section, a table-of-contents jump link) is merged into its base URL before the breakdown is ranked and limited; the query string stays.",
+        "description": "Google Search Console headline totals (impressions, clicks, ctr as a 0..1 fraction, average position) for the project over a date range. Pass dimension=country, device, page, query or searchAppearance to also receive the breakdown aggregated over the range, capped by limit, or dimension=property for one row per property read (with a property list or property=all). With filters and no dimension, totals are the complete figure Google reports for that filter. Breakdown rows are capped by limit and by Google's 25,000-row maximum; breakdown_truncated: true means rows were left out. Query rows exclude anonymized queries, and page and searchAppearance rows are counted per page rather than per property, so breakdown rows can differ from the totals. Requires the project to have a connected Search Console property and the Growth plan or above; otherwise returns ERR_SEARCH_CONSOLE_NOT_CONNECTED or ERR_PLAN_REQUIRED. X-Search-Console-Backend identifies parquet reads, from the synced history, or live reads, from Google. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. A page URL that Google reports with a fragment (/post/#section, a table-of-contents jump link) is merged into its base URL before the breakdown is ranked and limited; the query string stays.",
         "operationId": "getSearchConsoleSummary",
         "x-mcp-tool": "get_search_console_summary",
         "x-plan": "growth",
@@ -9300,7 +9300,7 @@
         ],
         "summary": "Search Console time series (Growth+)",
         "x-llms-description": "Google Search Console series (impressions, clicks, CTR, position) bucketed by day/week/month, property-wide unless filters narrows it (Growth+).",
-        "description": "Google Search Console series (impressions, clicks, ctr, position) bucketed by day, week or month, property-wide unless filters narrows it. Requires a connected Search Console property (Growth+). X-Search-Console-Backend identifies stored or live reads. Stored reads use synced data without contacting Google. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying.",
+        "description": "Google Search Console series (impressions, clicks, ctr, position) bucketed by day, week or month, property-wide unless filters narrows it. Requires a connected Search Console property (Growth+). X-Search-Console-Backend identifies parquet reads, from the synced history, or live reads, from Google. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying.",
         "operationId": "getSearchConsoleTimeseries",
         "x-mcp-tool": "get_search_console_timeseries",
         "x-plan": "growth",
@@ -9378,7 +9378,7 @@
         ],
         "summary": "Top Search Console queries (Growth+)",
         "x-llms-description": "Top Google Search Console search queries for a date range, ranked by impressions/clicks/CTR/position, paginated; at most 25,000 rows, anonymized queries excluded (Growth+).",
-        "description": "Top Google Search Console search queries over a date range, ranked by impressions, clicks, ctr or position, paginated. Excludes anonymized queries; for headline totals use /search_console/summary. Requires a connected Search Console property (Growth+). X-Search-Console-Backend identifies stored or live reads. Stored reads use synced data without contacting Google. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. total counts the rows returned by one Google request, up to 25,000; truncated: true means that limit was reached, so the rows add up to less than the totals, and start_row reads the next block. Sorting and pagination apply to the available set. Stored reads cannot answer this endpoint and return ERR_INVALID_PARAM.",
+        "description": "Top Google Search Console search queries over a date range, ranked by impressions, clicks, ctr or position, paginated. Excludes anonymized queries; for headline totals use /search_console/summary. Requires a connected Search Console property (Growth+). X-Search-Console-Backend identifies parquet reads, from the synced history, or live reads, from Google. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. total counts the rows returned by one Google request, up to 25,000; truncated: true means that limit was reached, so the rows add up to less than the totals, and start_row reads the next block. Sorting and pagination apply to the available set.",
         "operationId": "getSearchConsoleQueries",
         "x-mcp-tool": "get_search_console_queries",
         "x-plan": "growth",
@@ -9473,7 +9473,7 @@
         ],
         "summary": "Top Search Console pages (Growth+)",
         "x-llms-description": "Top Google Search Console landing pages for a date range, ranked by impressions/clicks/CTR/position, paginated; at most 25,000 rows (Growth+).",
-        "description": "Top Google Search Console landing pages over a date range, ranked by impressions, clicks, ctr or position, paginated. Requires a connected Search Console property (Growth+). X-Search-Console-Backend identifies stored or live reads. Stored reads use synced data without contacting Google. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. total counts the rows returned by one Google request, up to 25,000; truncated: true means that limit was reached, and start_row reads the next block. Page rows are counted per page rather than per property, so they can differ from the totals. Sorting and pagination apply to the available set. Stored reads cannot answer this endpoint and return ERR_INVALID_PARAM. A page URL that Google reports with a fragment (/post/#section, a table-of-contents jump link) is merged into its base URL (impressions and clicks summed, position impression-weighted, ctr recomputed) before ranking and paging; the query string stays.",
+        "description": "Top Google Search Console landing pages over a date range, ranked by impressions, clicks, ctr or position, paginated. Requires a connected Search Console property (Growth+). X-Search-Console-Backend identifies parquet reads, from the synced history, or live reads, from Google. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. total counts the rows returned by one Google request, up to 25,000; truncated: true means that limit was reached, and start_row reads the next block. Page rows are counted per page rather than per property, so they can differ from the totals. Sorting and pagination apply to the available set. A page URL that Google reports with a fragment (/post/#section, a table-of-contents jump link) is merged into its base URL (impressions and clicks summed, position impression-weighted, ctr recomputed) before ranking and paging; the query string stays.",
         "operationId": "getSearchConsolePages",
         "x-mcp-tool": "get_search_console_pages",
         "x-plan": "growth",
@@ -9571,7 +9571,7 @@
         ],
         "summary": "Search Console rows by several dimensions (Growth+)",
         "x-llms-description": "Google Search Console rows grouped by up to 3 dimensions (e.g. page and query, or date and page), ranked by impressions/clicks/CTR/position, paginated; at most 25,000 rows per request, start_row reads the next block (Growth+).",
-        "description": "Google Search Console rows grouped by 1 to 3 dimensions (date, country, device, page, query, searchAppearance, property) over a date range, each row carrying its dimension values as fields plus impressions, clicks, ctr (0..1) and position, ranked by impressions, clicks, ctr or position, paginated. Google ranks rows by clicks and returns at most 25,000 per request (truncated: true when reached); start_row moves that window. Query rows exclude anonymized queries, so rows add up to less than the summary totals. Requires a connected Search Console property (Growth+) and live reads: stored reads return ERR_INVALID_PARAM. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access and ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. A combination Google refuses comes back as ERR_INVALID_PARAM with its reason. Page values are merged the same way: a URL with a fragment (/post/#section) counts in its base URL's row, with impressions and clicks summed and position impression-weighted; the query string stays.",
+        "description": "Google Search Console rows grouped by 1 to 3 dimensions (date, country, device, page, query, searchAppearance, property) over a date range, each row carrying its dimension values as fields plus impressions, clicks, ctr (0..1) and position, ranked by impressions, clicks, ctr or position, paginated. Google ranks rows by clicks and returns at most 25,000 per request (truncated: true when reached); start_row moves that window. Query rows exclude anonymized queries, so rows add up to less than the summary totals. Requires a connected Search Console property (Growth+). Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access and ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. A combination Google refuses comes back as ERR_INVALID_PARAM with its reason. Page values are merged the same way: a URL with a fragment (/post/#section) counts in its base URL's row, with impressions and clicks summed and position impression-weighted; the query string stays.",
         "operationId": "getSearchConsoleRows",
         "x-mcp-tool": "get_search_console_rows",
         "x-plan": "growth",
@@ -9679,7 +9679,7 @@
         ],
         "summary": "Search Console ranking opportunities (Growth+)",
         "x-llms-description": "Queries ranking just below the top 3 (position 4-20 by default) with enough impressions, ranked by the clicks a top-3 move would add at the property's own top-3 CTR (Growth+).",
-        "description": "Queries whose average position is between min_position and max_position (default 4 to 20) with at least min_impressions impressions, ranked by potential_clicks: the clicks a move into the top 3 would add at top_ctr, the CTR the property's own queries averaging position 3 or better get in the same window. Use it to find the queries where a small ranking gain would add the most traffic. No outside CTR curve is used: with no top-3 query in the window, top_ctr and potential_clicks are null. Reads Google's top 25,000 queries per property (truncated: true when reached) and excludes anonymized queries. Requires a connected Search Console property (Growth+). Live reads only: under stored reads it returns ERR_INVALID_PARAM. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying.",
+        "description": "Queries whose average position is between min_position and max_position (default 4 to 20) with at least min_impressions impressions, ranked by potential_clicks: the clicks a move into the top 3 would add at top_ctr, the CTR the property's own queries averaging position 3 or better get in the same window. Use it to find the queries where a small ranking gain would add the most traffic. No outside CTR curve is used: with no top-3 query in the window, top_ctr and potential_clicks are null. Reads Google's top 25,000 queries per property (truncated: true when reached) and excludes anonymized queries. Requires a connected Search Console property (Growth+). Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying.",
         "operationId": "getSearchConsoleOpportunities",
         "x-mcp-tool": "get_search_console_opportunities",
         "x-plan": "growth",
@@ -9790,7 +9790,7 @@
         ],
         "summary": "Search Console keyword cannibalization (Growth+)",
         "x-llms-description": "Queries for which two or more of the site's pages each take at least min_share of the impressions, with each competing page (Growth+).",
-        "description": "Queries with at least min_impressions impressions for which two or more pages each take at least min_share (default 0.1) of the query's impressions, most impressions first, each with its competing pages (share, impressions, clicks, ctr, position). Use it to find the keywords several of the site's pages fight over, and decide which pages to merge, redirect or differentiate. Google counts page-by-query impressions per page, so a query's impressions here can exceed its property-wide figure. Reads Google's top 25,000 page-query rows per property (truncated: true when reached). With output=flat or csv, each competing page is its own row, with its URL in page_url. Requires a connected Search Console property (Growth+). Live reads only: under stored reads it returns ERR_INVALID_PARAM. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. Jump links of one page (/post/#section) are merged into its base URL before the shares are computed, so a page never competes with itself; the query string stays.",
+        "description": "Queries with at least min_impressions impressions for which two or more pages each take at least min_share (default 0.1) of the query's impressions, most impressions first, each with its competing pages (share, impressions, clicks, ctr, position). Use it to find the keywords several of the site's pages fight over, and decide which pages to merge, redirect or differentiate. Google counts page-by-query impressions per page, so a query's impressions here can exceed its property-wide figure. Reads Google's top 25,000 page-query rows per property (truncated: true when reached). With output=flat or csv, each competing page is its own row, with its URL in page_url. Requires a connected Search Console property (Growth+). Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. Jump links of one page (/post/#section) are merged into its base URL before the shares are computed, so a page never competes with itself; the query string stays.",
         "operationId": "getSearchConsoleCannibalization",
         "x-mcp-tool": "get_search_console_cannibalization",
         "x-plan": "growth",
@@ -9890,7 +9890,7 @@
         ],
         "summary": "Search Console content decay (Growth+)",
         "x-llms-description": "Pages or queries that lost the most clicks against the window of the same length just before the requested one, up to the last day Google has published; when Google's 25,000-row cap is reached, keys missing from the requested window are left out, not read as lost (Growth+).",
-        "description": "Pages (or queries, with dimension=query) that had at least min_clicks clicks in the window just before the requested one (previous_from to previous_to, the same length) and lost clicks since, biggest loss first, with clicks, impressions and average position in both windows. Use it to find the pages losing traffic and to tell lost rankings (a worse position) from lost demand (fewer impressions at a stable position). The requested window ends at compared_through, the last day Google has published when that is before to, so days Google has not filled in yet never read as a loss. Reads Google's top 25,000 rows per window and property (truncated: true when reached); when the requested window reaches that cap, a page or query missing from it is left out rather than read as a loss. Requires a connected Search Console property (Growth+). Live reads only: under stored reads it returns ERR_INVALID_PARAM. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. With dimension=page, a URL with a fragment (/post/#section) is merged into its base URL in both windows; the query string stays.",
+        "description": "Pages (or queries, with dimension=query) that had at least min_clicks clicks in the window just before the requested one (previous_from to previous_to, the same length) and lost clicks since, biggest loss first, with clicks, impressions and average position in both windows. Use it to find the pages losing traffic and to tell lost rankings (a worse position) from lost demand (fewer impressions at a stable position). The requested window ends at compared_through, the last day Google has published when that is before to, so days Google has not filled in yet never read as a loss. Reads Google's top 25,000 rows per window and property (truncated: true when reached); when the requested window reaches that cap, a page or query missing from it is left out rather than read as a loss. Requires a connected Search Console property (Growth+). Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying. With dimension=page, a URL with a fragment (/post/#section) is merged into its base URL in both windows; the query string stays.",
         "operationId": "getSearchConsoleDecay",
         "x-mcp-tool": "get_search_console_decay",
         "x-plan": "growth",
@@ -9995,7 +9995,7 @@
         ],
         "summary": "Search Console branded vs non-branded split (Growth+)",
         "x-llms-description": "Impressions and clicks of queries that name the brand (its brand name, matching names, app names or domain, as a whole word) and of those that do not, with what neither side counts (Growth+).",
-        "description": "Splits the property's impressions and clicks into branded queries, which contain one of the project's brand terms as a whole word, case-insensitively (brand_terms: its brand name, matching names, app names and domain, each also matched with its accents folded and with either apostrophe, so Nestlé also matches nestle and L’Oréal matches l'oreal), and non-branded ones, next to the unfiltered totals. Google applies the split itself as a regular-expression query filter, so it covers every query Google counts, not only the 25,000 rows one read lists. Use it to see how much search traffic comes from people who already know the brand and how much from discovery searches, and how each side evolves across date ranges. Google leaves anonymized queries out of any query filter, so unclassified holds the impressions and clicks neither side counts. Returns ERR_INVALID_PARAM when the brand terms are too long for one Google filter (4,096 characters, Google's documented limit), and ERR_SEARCH_CONSOLE_UPSTREAM (503) if Google refuses the filter built from them; our team is alerted in that case. Requires a connected Search Console property (Growth+). Live reads only: under stored reads it returns ERR_INVALID_PARAM. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying.",
+        "description": "Splits the property's impressions and clicks into branded queries, which contain one of the project's brand terms as a whole word, case-insensitively (brand_terms: its brand name, matching names, app names and domain, each also matched with its accents folded and with either apostrophe, so Nestlé also matches nestle and L’Oréal matches l'oreal), and non-branded ones, next to the unfiltered totals. Google applies the split itself as a regular-expression query filter, so it covers every query Google counts, not only the 25,000 rows one read lists. Use it to see how much search traffic comes from people who already know the brand and how much from discovery searches, and how each side evolves across date ranges. Google leaves anonymized queries out of any query filter, so unclassified holds the impressions and clicks neither side counts. Returns ERR_INVALID_PARAM when the brand terms are too long for one Google filter (4,096 characters, Google's documented limit), and ERR_SEARCH_CONSOLE_UPSTREAM (503) if Google refuses the filter built from them; our team is alerted in that case. Requires a connected Search Console property (Growth+). Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying.",
         "operationId": "getSearchConsoleBrandSplit",
         "x-mcp-tool": "get_search_console_brand_split",
         "x-plan": "growth",
@@ -10064,7 +10064,7 @@
         ],
         "summary": "Search Console queries vs AI tracking (Growth+)",
         "x-llms-description": "Top Google queries matched against the project's prompts, by exact text, by a search their AI answers ran, or approximately by a search holding every word of the query (match_type), with each matched prompt's Brand Visibility; unmatched_only lists the demand no prompt tracks (Growth+).",
-        "description": "The property's queries with at least min_impressions impressions, most impressions first, each matched against the project's prompts. A query matches a prompt with the same text (match_type prompt), failing that a prompt whose AI answers ran that same search in the window (match_type fan_out), and failing both a prompt whose AI answers ran a search that contains every word of the query, in any order (match_type fan_out_words). The first two are exact and deliberately conservative: the same text once both are lowercased, accents and similar letters folded the way AI answers are matched for brand mentions, spacing squeezed and leading or trailing punctuation dropped (best crm for agencies matches Best CRM for agencies?, but not What is the best CRM for agencies, and matches a search only when the answer ran exactly that search). fan_out_words is approximate: each word of the query, short words and numbers included, must appear as a whole word in one search, compared the same way, and the query needs at least two words that are neither a number nor a common short word such as for, de or und, so a one-word query such as crm never matches this way. The search can still ask something narrower than the query, which is why these rows have a match_type of their own. When two prompts share a text (other countries or languages), the oldest is the match. When several prompts ran a matching search, the match is the one whose answers ran such searches most often, then the oldest. Searches are read from the successful answers of the project's live prompts in the window, over the account's enabled models; only some models report them, mainly ChatGPT, and they are usually much longer than a Google query, so exact fan_out matches are few. A matched query carries its prompt_id, match_type, responses (the prompt's AI answers in the same window, over the account's enabled models) and brand_visibility, the percent of those answers that mention the brand (null before any answer), as /metrics/prompt_summary computes it. unmatched_only=true lists only the queries no prompt matches, approximately or exactly: search demand the AI tracking does not cover yet, the strongest candidates to add as prompts. Rows with a prompt and a low brand_visibility are queries people search for where AI answers rarely mention the brand; how low is low is the caller's choice. matched_count counts the qualifying queries a prompt matches, whatever the match_type. A team member also needs read access to the Overview, which holds prompt-level Brand Visibility, or gets ERR_INSUFFICIENT_PERMISSION; one without read access to Query Fan-Out gets only the text matches. Reads Google's top 25,000 queries per property (truncated: true when reached) and excludes anonymized queries. Requires a connected Search Console property (Growth+). Live reads only: under stored reads it returns ERR_INVALID_PARAM. Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying.",
+        "description": "The property's queries with at least min_impressions impressions, most impressions first, each matched against the project's prompts. A query matches a prompt with the same text (match_type prompt), failing that a prompt whose AI answers ran that same search in the window (match_type fan_out), and failing both a prompt whose AI answers ran a search that contains every word of the query, in any order (match_type fan_out_words). The first two are exact and deliberately conservative: the same text once both are lowercased, accents and similar letters folded the way AI answers are matched for brand mentions, spacing squeezed and leading or trailing punctuation dropped (best crm for agencies matches Best CRM for agencies?, but not What is the best CRM for agencies, and matches a search only when the answer ran exactly that search). fan_out_words is approximate: each word of the query, short words and numbers included, must appear as a whole word in one search, compared the same way, and the query needs at least two words that are neither a number nor a common short word such as for, de or und, so a one-word query such as crm never matches this way. The search can still ask something narrower than the query, which is why these rows have a match_type of their own. When two prompts share a text (other countries or languages), the oldest is the match. When several prompts ran a matching search, the match is the one whose answers ran such searches most often, then the oldest. Searches are read from the successful answers of the project's live prompts in the window, over the account's enabled models; only some models report them, mainly ChatGPT, and they are usually much longer than a Google query, so exact fan_out matches are few. A matched query carries its prompt_id, match_type, responses (the prompt's AI answers in the same window, over the account's enabled models) and brand_visibility, the percent of those answers that mention the brand (null before any answer), as /metrics/prompt_summary computes it. unmatched_only=true lists only the queries no prompt matches, approximately or exactly: search demand the AI tracking does not cover yet, the strongest candidates to add as prompts. Rows with a prompt and a low brand_visibility are queries people search for where AI answers rarely mention the brand; how low is low is the caller's choice. matched_count counts the qualifying queries a prompt matches, whatever the match_type. A team member also needs read access to the Overview, which holds prompt-level Brand Visibility, or gets ERR_INSUFFICIENT_PERMISSION; one without read access to Query Fan-Out gets only the text matches. Reads Google's top 25,000 queries per property (truncated: true when reached) and excludes anonymized queries. Requires a connected Search Console property (Growth+). Live reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked Google access; reconnect the property in Preferences > Project Settings > Connections. They return ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google Search Console is unavailable or over quota; wait for the number of seconds in Retry-After before retrying.",
         "operationId": "getSearchConsoleAiVisibilityGaps",
         "x-mcp-tool": "get_search_console_ai_visibility_gaps",
         "x-plan": "growth",
@@ -10350,6 +10350,141 @@
         }
       }
     },
+    "/search_console/bing_comparison": {
+      "get": {
+        "tags": [
+          "Search Console"
+        ],
+        "summary": "Google vs Bing comparison (Growth+)",
+        "x-llms-description": "Google Search Console and Bing Webmaster Tools matched page by page or query by query: clicks, impressions and average position on each engine, Bing's share of the clicks and which engine ranks each row higher (Growth+).",
+        "description": "Matches the project's Google Search Console pages (or queries, with dimension=query) with the stored rows of a connected Bing Webmaster Tools site over a date range, the comparison the in-app Google vs Bing view shows. Pages match ignoring protocol, www, a trailing slash and tracking parameters; queries ignoring case and spacing. Each row gives Google's and Bing's clicks, impressions and average position (Bing's weighted by impressions), clicks summed over both, bing_share (Bing's part of those clicks) and leader, the engine ranking the row at least one position higher (null when both rank within one position or a row is on one engine only). Bing reports weeks ending on Friday and only its top rows of each week, so a row missing from Bing may sit below its cut rather than be absent; Google is read over the days the Bing weeks in the window cover, returned as compared_from and compared_to, so the two engines cover the same days. Each engine's top 1,000 rows by clicks are compared; truncated is true when either listed more. counts gives the rows per presence for the search, leads the rows each engine ranks higher and shared_bing_share Bing's part of the clicks on rows both engines list. property picks the Google property and site the Bing site, defaulting to each primary. Requires a connected Search Console property and Bing Webmaster Tools site (Growth+); without a Bing site it returns ERR_BING_WEBMASTER_NOT_CONNECTED (404) with meta.connect_url. Live Google reads return ERR_SEARCH_CONSOLE_ACCESS_REVOKED (403) for revoked access and ERR_SEARCH_CONSOLE_UPSTREAM (503) when Google is unavailable or over quota; wait for Retry-After seconds before retrying.",
+        "operationId": "getSearchConsoleBingComparison",
+        "x-mcp-tool": "get_search_console_bing_comparison",
+        "x-plan": "growth",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/GscProperty"
+          },
+          {
+            "$ref": "#/components/parameters/BingSite"
+          },
+          {
+            "$ref": "#/components/parameters/GscRange"
+          },
+          {
+            "$ref": "#/components/parameters/GscFrom"
+          },
+          {
+            "$ref": "#/components/parameters/GscTo"
+          },
+          {
+            "name": "dimension",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "page",
+                "query"
+              ],
+              "default": "page"
+            },
+            "description": "Compare pages or queries."
+          },
+          {
+            "name": "presence",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "both",
+                "google_only",
+                "bing_only"
+              ],
+              "default": "all"
+            },
+            "description": "Keep the rows both engines list, or the rows one engine lists alone."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "clicks",
+                "google_clicks",
+                "bing_clicks",
+                "google_impressions",
+                "bing_impressions",
+                "bing_share"
+              ],
+              "default": "clicks"
+            },
+            "description": "Sort key; clicks sums both engines. Rows without the value sort last."
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            },
+            "description": "Sort direction."
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Case-insensitive substring filter on the page URL or query."
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Google vs Bing comparison",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchConsoleBingComparisonResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/SearchConsoleForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/search_console/schema": {
       "get": {
         "tags": [
@@ -10474,8 +10609,8 @@
           "Bing Webmaster Tools"
         ],
         "summary": "Bing Webmaster Tools summary (Growth+)",
-        "x-llms-description": "Bing Search clicks, impressions and CTR of the project's connected Bing Webmaster Tools site over a date range, from the daily totals synced once a day; Bing reports no position in them (Growth+).",
-        "description": "Bing Search clicks, impressions and ctr (a 0..1 fraction) of the project's connected Bing Webmaster Tools site over a date range, summed from the daily site totals synced once a day. Bing reports no average position in its daily totals. Synced history is retained indefinitely as daily syncs accumulate; data_through is the last day synced, and later days are missing, not zero. history_current is false right after the site was changed in Preferences > Project Settings > Connections and before its first sync: the totals are then zero and data_through and last_synced_at null. A connection whose sync_status is on_hold (Bing refused the stored API key, or the site is no longer verified) still answers from the data already synced. Requires a connected Bing Webmaster Tools site and the Growth plan or above; otherwise returns ERR_BING_WEBMASTER_NOT_CONNECTED (with meta.connect_url) or ERR_PLAN_REQUIRED.",
+        "x-llms-description": "Bing Search clicks, impressions and CTR of a connected Bing Webmaster Tools site (the primary unless site names another) over a date range, from the daily totals synced once a day; Bing reports no position in them (Growth+).",
+        "description": "Bing Search clicks, impressions and ctr (a 0..1 fraction) of a connected Bing Webmaster Tools site over a date range (site picks one of the project's sites, default the primary), summed from the daily site totals synced once a day. Bing reports no average position in its daily totals. Synced history is retained indefinitely as daily syncs accumulate; data_through is the last day synced, and later days are missing, not zero. history_current is false right after the site was changed in Preferences > Project Settings > Connections and before its first sync: the totals are then zero and data_through and last_synced_at null. A connection whose sync_status is on_hold (Bing refused the stored API key, or the site is no longer verified) still answers from the data already synced. Requires a connected Bing Webmaster Tools site and the Growth plan or above; otherwise returns ERR_BING_WEBMASTER_NOT_CONNECTED (with meta.connect_url) or ERR_PLAN_REQUIRED.",
         "operationId": "getBingWebmasterSummary",
         "x-mcp-tool": "get_bing_webmaster_summary",
         "x-plan": "growth",
@@ -10491,6 +10626,9 @@
           },
           {
             "$ref": "#/components/parameters/BingTo"
+          },
+          {
+            "$ref": "#/components/parameters/BingSite"
           }
         ],
         "responses": {
@@ -10525,8 +10663,8 @@
           "Bing Webmaster Tools"
         ],
         "summary": "Bing Webmaster Tools time series (Growth+)",
-        "x-llms-description": "Bing Search clicks, impressions and CTR of the connected Bing Webmaster Tools site bucketed by day, week or month, from the daily totals synced once a day (Growth+).",
-        "description": "Bing Search clicks, impressions and ctr (a 0..1 fraction) of the project's connected Bing Webmaster Tools site, bucketed by day, week (starting Monday) or month from the daily site totals synced once a day. Days without synced data are left out of the series, not reported as zero. Bing reports no average position in its daily totals. Synced history is retained indefinitely as daily syncs accumulate. history_current is false right after the site was changed and before its first sync: data is then empty. Requires a connected Bing Webmaster Tools site (ERR_BING_WEBMASTER_NOT_CONNECTED) and the Growth plan or above.",
+        "x-llms-description": "Bing Search clicks, impressions and CTR of a connected Bing Webmaster Tools site (the primary unless site names another) bucketed by day, week or month, from the daily totals synced once a day (Growth+).",
+        "description": "Bing Search clicks, impressions and ctr (a 0..1 fraction) of a connected Bing Webmaster Tools site (site picks one of the project's sites, default the primary), bucketed by day, week (starting Monday) or month from the daily site totals synced once a day. Days without synced data are left out of the series, not reported as zero. Bing reports no average position in its daily totals. Synced history is retained indefinitely as daily syncs accumulate. history_current is false right after the site was changed and before its first sync: data is then empty. Requires a connected Bing Webmaster Tools site (ERR_BING_WEBMASTER_NOT_CONNECTED) and the Growth plan or above.",
         "operationId": "getBingWebmasterTimeseries",
         "x-mcp-tool": "get_bing_webmaster_timeseries",
         "x-plan": "growth",
@@ -10542,6 +10680,9 @@
           },
           {
             "$ref": "#/components/parameters/BingTo"
+          },
+          {
+            "$ref": "#/components/parameters/BingSite"
           },
           {
             "$ref": "#/components/parameters/Granularity"
@@ -10582,8 +10723,8 @@
           "Bing Webmaster Tools"
         ],
         "summary": "Top Bing Webmaster Tools queries (Growth+)",
-        "x-llms-description": "Top Bing search queries of the connected Bing Webmaster Tools site, summed over the weeks in a date range, ranked and paginated; Bing reports about 100 queries a week, so they never add up to the totals (Growth+).",
-        "description": "The Bing search queries of the project's connected Bing Webmaster Tools site, ranked and paginated. Each row sums the weekly figures Bing reports for the weeks whose week_ending (the Friday that closes a Bing week) falls in the window: clicks, impressions, ctr (a 0..1 fraction), avg_impression_position weighted by impressions and avg_click_position weighted by clicks (null without clicks). Bing reports only its top queries of each week, about 100, so the rows are not a complete set and never add up to /bing_webmaster/summary. weeks_covered counts the weeks found in the window and data_through is the last week_ending synced. history_current is false right after the site was changed and before its first sync: data is then empty. Requires a connected Bing Webmaster Tools site (ERR_BING_WEBMASTER_NOT_CONNECTED) and the Growth plan or above.",
+        "x-llms-description": "Top Bing search queries of a connected Bing Webmaster Tools site (the primary unless site names another), summed over the weeks in a date range, ranked and paginated; Bing reports about 100 queries a week, so they never add up to the totals (Growth+).",
+        "description": "The Bing search queries of a connected Bing Webmaster Tools site (site picks one of the project's sites, default the primary), ranked and paginated. Each row sums the weekly figures Bing reports for the weeks whose week_ending (the Friday that closes a Bing week) falls in the window: clicks, impressions, ctr (a 0..1 fraction), avg_impression_position weighted by impressions and avg_click_position weighted by clicks (null without clicks). Bing reports only its top queries of each week, about 100, so the rows are not a complete set and never add up to /bing_webmaster/summary. weeks_covered counts the weeks found in the window and data_through is the last week_ending synced. history_current is false right after the site was changed and before its first sync: data is then empty. Requires a connected Bing Webmaster Tools site (ERR_BING_WEBMASTER_NOT_CONNECTED) and the Growth plan or above.",
         "operationId": "getBingWebmasterQueries",
         "x-mcp-tool": "get_bing_webmaster_queries",
         "x-plan": "growth",
@@ -10599,6 +10740,9 @@
           },
           {
             "$ref": "#/components/parameters/BingTo"
+          },
+          {
+            "$ref": "#/components/parameters/BingSite"
           },
           {
             "$ref": "#/components/parameters/BingSort"
@@ -10645,8 +10789,8 @@
           "Bing Webmaster Tools"
         ],
         "summary": "Top Bing Webmaster Tools pages (Growth+)",
-        "x-llms-description": "Top Bing landing pages of the connected Bing Webmaster Tools site, summed over the weeks in a date range, ranked and paginated; Bing reports about 100 pages a week, so they never add up to the totals (Growth+).",
-        "description": "The landing pages of the project's connected Bing Webmaster Tools site in Bing Search, ranked and paginated. Each row sums the weekly figures Bing reports for the weeks whose week_ending (the Friday that closes a Bing week) falls in the window: clicks, impressions, ctr (a 0..1 fraction), avg_impression_position weighted by impressions and avg_click_position weighted by clicks (null without clicks). Bing reports only its top pages of each week, about 100, so the rows are not a complete set and never add up to /bing_webmaster/summary. weeks_covered counts the weeks found in the window and data_through is the last week_ending synced. history_current is false right after the site was changed and before its first sync: data is then empty. Requires a connected Bing Webmaster Tools site (ERR_BING_WEBMASTER_NOT_CONNECTED) and the Growth plan or above.",
+        "x-llms-description": "Top Bing landing pages of a connected Bing Webmaster Tools site (the primary unless site names another), summed over the weeks in a date range, ranked and paginated; Bing reports about 100 pages a week, so they never add up to the totals (Growth+).",
+        "description": "The landing pages of a connected Bing Webmaster Tools site in Bing Search (site picks one of the project's sites, default the primary), ranked and paginated. Each row sums the weekly figures Bing reports for the weeks whose week_ending (the Friday that closes a Bing week) falls in the window: clicks, impressions, ctr (a 0..1 fraction), avg_impression_position weighted by impressions and avg_click_position weighted by clicks (null without clicks). Bing reports only its top pages of each week, about 100, so the rows are not a complete set and never add up to /bing_webmaster/summary. weeks_covered counts the weeks found in the window and data_through is the last week_ending synced. history_current is false right after the site was changed and before its first sync: data is then empty. Requires a connected Bing Webmaster Tools site (ERR_BING_WEBMASTER_NOT_CONNECTED) and the Growth plan or above.",
         "operationId": "getBingWebmasterPages",
         "x-mcp-tool": "get_bing_webmaster_pages",
         "x-plan": "growth",
@@ -10662,6 +10806,9 @@
           },
           {
             "$ref": "#/components/parameters/BingTo"
+          },
+          {
+            "$ref": "#/components/parameters/BingSite"
           },
           {
             "$ref": "#/components/parameters/BingSort"
@@ -17904,6 +18051,15 @@
         },
         "description": "Number of days to look back, today included (alternative to from/to, which win when both are given). No upper window limit; synced Bing history is retained indefinitely as daily syncs accumulate. A value that is not a plain positive number returns 422 ERR_INVALID_PARAM even beside from/to."
       },
+      "BingSite": {
+        "name": "site",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "example": "https://example.com/",
+        "description": "Which connected Bing Webmaster Tools site to read, its siteUrl exactly as connected (bing_webmaster.sites in /dimensions/projects/{id} lists them). Omit it for the primary site. A site the project has not connected returns 422 ERR_INVALID_PARAM naming the connected sites."
+      },
       "FactCheckRunId": {
         "name": "run_id",
         "in": "query",
@@ -19264,6 +19420,27 @@
                     "format": "date-time",
                     "nullable": true,
                     "description": "When that site last synced, null before its first sync"
+                  },
+                  "sites": {
+                    "type": "array",
+                    "description": "Every connected site, primary first; the values the site parameter of /bing_webmaster and /search_console/bing_comparison takes. Empty when none is connected.",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "primary"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "The site, as Bing Webmaster Tools names it (e.g. https://example.com/)"
+                        },
+                        "primary": {
+                          "type": "boolean",
+                          "description": "True for the site a read without site reads"
+                        }
+                      }
+                    }
                   },
                   "connect_url": {
                     "type": "string",
@@ -33298,6 +33475,208 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SearchConsoleAiComparisonPageRow"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchConsoleBingComparisonResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "property": {
+            "$ref": "#/components/schemas/SearchConsoleProperty"
+          },
+          "properties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchConsoleProperty"
+            }
+          },
+          "excluded_properties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchConsoleExcludedProperty"
+            }
+          },
+          "property_errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchConsolePropertyError"
+            }
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "data_through": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day Google has data for"
+          },
+          "site": {
+            "type": "string",
+            "description": "The Bing Webmaster Tools site compared (e.g. https://example.com/)"
+          },
+          "sync_status": {
+            "type": "string",
+            "description": "State of the Bing site's daily sync: pending, syncing, completed, failed or on_hold"
+          },
+          "history_current": {
+            "type": "boolean",
+            "description": "False right after the Bing site was changed and before its first sync; Bing then has no rows."
+          },
+          "dimension": {
+            "type": "string",
+            "enum": [
+              "page",
+              "query"
+            ]
+          },
+          "compared_from": {
+            "type": "string",
+            "format": "date",
+            "description": "First day compared on both engines, the Saturday opening the first Bing week in the window (from when the window holds no Bing week)"
+          },
+          "compared_to": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day compared on both engines, the Friday closing the last Bing week in the window (to when the window holds no Bing week)"
+          },
+          "bing_weeks": {
+            "type": "integer",
+            "description": "Bing weeks whose week_ending falls in the window"
+          },
+          "counts": {
+            "type": "object",
+            "description": "Rows per presence among those the search keeps",
+            "properties": {
+              "all": {
+                "type": "integer"
+              },
+              "both": {
+                "type": "integer"
+              },
+              "google_only": {
+                "type": "integer"
+              },
+              "bing_only": {
+                "type": "integer"
+              }
+            }
+          },
+          "leads": {
+            "type": "object",
+            "description": "Rows each engine ranks at least one position higher",
+            "properties": {
+              "google": {
+                "type": "integer"
+              },
+              "bing": {
+                "type": "integer"
+              }
+            }
+          },
+          "shared_bing_share": {
+            "type": "number",
+            "nullable": true,
+            "description": "Bing's part (0..1) of the clicks on rows both engines list. Null without clicks on them."
+          },
+          "presence": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer",
+            "description": "Rows that match presence and search"
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when Google or Bing listed more than the 1,000 rows by clicks compared"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The page URL or the query as Google writes it (as Bing does on a row only Bing lists)"
+                },
+                "presence": {
+                  "type": "string",
+                  "enum": [
+                    "both",
+                    "google_only",
+                    "bing_only"
+                  ]
+                },
+                "clicks": {
+                  "type": "integer",
+                  "description": "Google and Bing clicks summed"
+                },
+                "google_clicks": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "google_impressions": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "google_position": {
+                  "type": "number",
+                  "nullable": true,
+                  "description": "Google average position (lower is better)"
+                },
+                "bing_clicks": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "bing_impressions": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "bing_position": {
+                  "type": "number",
+                  "nullable": true,
+                  "description": "Bing average position when shown, weighted by impressions (lower is better)"
+                },
+                "bing_share": {
+                  "type": "number",
+                  "nullable": true,
+                  "description": "Bing's part (0..1) of the row's clicks. Null when Bing does not list it or it has no clicks."
+                },
+                "leader": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    "google",
+                    "bing",
+                    null
+                  ],
+                  "description": "The engine ranking the row at least one position higher; null when both rank within one position or one engine does not list it"
+                }
+              }
             }
           },
           "request_id": {
