@@ -164,6 +164,15 @@ cargo build --release --locked
 
 The API parity test reads the bundled `openapi.json` snapshot and fails when a REST operation is missing from the Rust manifest. In the LLM Pulse monorepo, it also checks that the snapshot matches `public/openapi.json`. MCP and OAuth endpoints are protocol surfaces and are intentionally excluded from CLI parity.
 
+## Related LLM Pulse repositories
+
+- **[llmpulse-mcp](https://github.com/LLM-Pulse/llmpulse-mcp)**: Runnable MCP server wrapper for Claude, ChatGPT, Cursor, VS Code, Codex and Gemini CLI
+- **[llm-pulse-plugin](https://github.com/LLM-Pulse/llm-pulse-plugin)**: Official LLM Pulse plugin for Cursor and Grok Bot
+- **[n8n-nodes-llmpulse](https://github.com/LLM-Pulse/n8n-nodes-llmpulse)**: Official n8n community node and webhook triggers for LLM Pulse
+- **[llmpulse-tracking-strategy-builder](https://github.com/LLM-Pulse/llmpulse-tracking-strategy-builder)**: Agent skill for building an AI visibility tracking strategy on LLM Pulse
+- **[LLM-Pulse.github.io](https://github.com/LLM-Pulse/LLM-Pulse.github.io)**: Public API documentation, OpenAPI specs and AI search guide
+- **Official REST API SDKs**: [TypeScript](https://github.com/LLM-Pulse/llmpulse-typescript) · [Python](https://github.com/LLM-Pulse/llmpulse-python) · [Rust](https://github.com/LLM-Pulse/llmpulse-rust) · [Ruby](https://github.com/LLM-Pulse/llmpulse-ruby) · [PHP](https://github.com/LLM-Pulse/llmpulse-php)
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
