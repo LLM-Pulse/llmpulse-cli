@@ -107,7 +107,7 @@ fn reports_the_rust_cli_version() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8(output.stdout).unwrap().trim(),
-        "llmpulse 2.13.0"
+        "llmpulse 2.14.0"
     );
 }
 
@@ -221,6 +221,131 @@ fn rejects_llms_txt_edits_that_are_not_a_json_object() {
     );
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("--edits must be a JSON object"));
+}
+
+#[test]
+fn edits_and_deletes_geo_writer_documents() {
+    let dir = tempfile::tempdir().unwrap();
+    let text = dir.path().join("text.md");
+    std::fs::write(&text, "# Boots\n\nText.").unwrap();
+    let changes = dir.path().join("changes.json");
+    std::fs::write(&changes, r#"[{"op":"delete","id":"b2"}]"#).unwrap();
+    let (text, changes) = (text.to_str().unwrap(), changes.to_str().unwrap());
+    let cases: Vec<(Vec<&str>, &str, &str, serde_json::Value)> = vec![
+        (
+            vec!["create", "--markdown-file", text],
+            "POST",
+            "/api/v1/intelligence_tasks",
+            serde_json::json!({ "project_id": 42, "markdown": "# Boots\n\nText." }),
+        ),
+        (
+            vec!["update", "77", "--title", "Boots", "--archived", "false"],
+            "PATCH",
+            "/api/v1/intelligence_tasks/77",
+            serde_json::json!({ "project_id": 42, "title": "Boots", "archived": false }),
+        ),
+        (
+            vec![
+                "update",
+                "77",
+                "--published-url",
+                "https://acme.example/boots",
+                "--published-on",
+                "2026-12-03",
+            ],
+            "PATCH",
+            "/api/v1/intelligence_tasks/77",
+            serde_json::json!({
+                "project_id": 42,
+                "published_url": "https://acme.example/boots",
+                "published_on": "2026-12-03"
+            }),
+        ),
+        (
+            vec!["update", "77", "--published-url", ""],
+            "PATCH",
+            "/api/v1/intelligence_tasks/77",
+            serde_json::json!({ "project_id": 42, "published_url": "" }),
+        ),
+        (
+            vec![
+                "edit-document",
+                "77",
+                "--revision",
+                "3.ab",
+                "--changes-file",
+                changes,
+            ],
+            "PATCH",
+            "/api/v1/intelligence_tasks/77/document",
+            serde_json::json!({ "project_id": 42, "revision": "3.ab", "changes": [{ "op": "delete", "id": "b2" }] }),
+        ),
+        (
+            vec!["regenerate", "77", "--instructions", "Shorter."],
+            "POST",
+            "/api/v1/intelligence_tasks/77/regenerate",
+            serde_json::json!({ "project_id": 42, "user_instructions": "Shorter." }),
+        ),
+    ];
+    for (args, method, path, body) in cases {
+        let (base_url, receiver, handle) = mock_server(200, r#"{"id":77}"#);
+        let args = [vec!["intelligence-tasks"], args, vec!["--project-id", "42"]].concat();
+        let output = run(&base_url, &args);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let request = receiver.recv().unwrap();
+        assert_eq!(
+            (request.method.as_str(), request.path.as_str()),
+            (method, path)
+        );
+        let sent: serde_json::Value = serde_json::from_str(&request.body).unwrap();
+        assert_eq!(sent, body);
+        handle.join().unwrap();
+    }
+
+    for (args, method, path) in [
+        (
+            vec!["document", "77", "--version-number", "2", "--versions"],
+            "GET",
+            "/api/v1/intelligence_tasks/77/document?project_id=42&version=2&versions=true",
+        ),
+        (
+            vec!["delete", "77", "--yes"],
+            "DELETE",
+            "/api/v1/intelligence_tasks/77?project_id=42",
+        ),
+        (
+            vec!["list", "--archived"],
+            "GET",
+            "/api/v1/intelligence_tasks?project_id=42&archived=true",
+        ),
+    ] {
+        let (base_url, receiver, handle) = mock_server(200, r#"{"data":[]}"#);
+        let args = [vec!["intelligence-tasks"], args, vec!["--project-id", "42"]].concat();
+        let output = run(&base_url, &args);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let request = receiver.recv().unwrap();
+        assert_eq!(request.method, method);
+        assert!(request.path.starts_with(path), "{}", request.path);
+        handle.join().unwrap();
+    }
+}
+
+#[test]
+fn asks_before_deleting_a_geo_writer_task() {
+    let output = run(
+        "http://127.0.0.1:9",
+        &["intelligence-tasks", "delete", "77", "--project-id", "42"],
+    );
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("requires --yes"));
 }
 
 #[test]

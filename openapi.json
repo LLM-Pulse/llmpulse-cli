@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "LLM Pulse API",
-    "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access, fact_check_plan or on_demand_access), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.129.0",
+    "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access, fact_check_plan, on_demand_access, site_crawler_access, agent_readiness_access or agent_simulation_access), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
+    "version": "1.133.0",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -96,7 +96,7 @@
     },
     {
       "name": "Fact Check",
-      "description": "What AI answers say about your brand that its own website contradicts: the accuracy of the checked answers, the confirmed errors with the pages that state them, and the facts read from the site or set by your team. Read-only. Scale plan and above."
+      "description": "What AI answers say about your brand that its own website contradicts: the accuracy of the checked answers, the confirmed errors with the pages that state them, and the facts read from the site or set by your team. Launching an on-demand run needs a read and write key and uses one of the monthly runs. Scale plan and above."
     },
     {
       "name": "Search Console",
@@ -2165,7 +2165,8 @@
                 "bing_ai_mode",
                 "bing_ai_overview",
                 "baidu_wenxin",
-                "walmart_sparky"
+                "walmart_sparky",
+                "mistral"
               ]
             },
             "description": "Keep only the prompts with at least one execution on this AI model, of any outcome and date (the prompts /dimensions/prompt_executions lists for the same model). Prompts have no model of their own, so a prompt with no execution on this model yet (a newly enabled model, or a locale the model does not cover) is left out. An unknown value, or a model the API key's user has not enabled, returns 422 ERR_INVALID_PARAM. from and to still filter prompt creation."
@@ -3777,8 +3778,8 @@
           "Mentions & Citations"
         ],
         "summary": "List brand citations",
-        "x-llms-description": "Paginated brand citation records (project brand only).",
-        "description": "Includes visible citations and background source references. Background references use position 0, meaning no visible rank.",
+        "x-llms-description": "Paginated brand citation records (project brand only), at most one per AI answer.",
+        "description": "Includes visible citations and background source references. Background references use position 0, meaning no visible rank. Each AI answer that cites the project's own domains gives at most one row, the own page ranked highest in it (cited in the answer text before background, then the lowest position), so per-URL counts can come out lower than the per-page totals of the Citations page.",
         "operationId": "listCitations",
         "x-mcp-tool": "list_citations",
         "parameters": [
@@ -5843,6 +5844,74 @@
         }
       }
     },
+    "/reports/ai_model_insights/citations_per_answer": {
+      "get": {
+        "tags": [
+          "AI Model Insights"
+        ],
+        "summary": "Citations per answer",
+        "x-llms-description": "How many URLs each AI model cites per answer: average and share of answers with none, more than 5 and more than 10, for the window, per model and per tracking period, plus the split by band for the window and per model.",
+        "operationId": "getCitationsPerAnswer",
+        "x-mcp-tool": "get_citations_per_answer",
+        "description": "The Citations per Answer tab of AI Model Insights. An answer is a finished run with a result, and every URL stored with it counts, whoever owns it, whether the answer shows it or it is only a background source. The figures cover the enabled models that can cite; a model that never cites, such as DeepSeek or Mistral, is left out, and naming it returns `ERR_INVALID_PARAM`. The chart has one row per model and tracking period at the account's cadence that holds an answer, and the window starts at the tracking period holding its first day.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/Range"
+          },
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          },
+          {
+            "$ref": "#/components/parameters/Model"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionId"
+          },
+          {
+            "$ref": "#/components/parameters/CountryCode"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "$ref": "#/components/parameters/LanguageCode"
+          },
+          {
+            "$ref": "#/components/parameters/PromptType"
+          },
+          {
+            "$ref": "#/components/parameters/BrandKind"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Citation counts, averages and rates for the window, per model and per tracking period",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiModelCitationsPerAnswerResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
     "/metrics/agent_traffic": {
       "get": {
         "tags": [
@@ -6825,7 +6894,7 @@
         ],
         "summary": "Preview Shared URL Segmentation rules (Scale plan or above)",
         "x-llms-description": "Read-only live preview of candidate URL segmentation rules or Segment Language DSL against real project URLs, with optional additive AI suggestions for unmatched URLs (Scale plan or above).",
-        "description": "Evaluates candidate Shared URL Segmentation rules or Segment Language DSL (dsl_source) against real project URLs (up to 50,000 log URLs or owned cited URLs) without saving. Returns per-segment URL and request coverage, sample matched URLs, and top unmatched URLs. Pass suggest_unmatched=true to receive validated additive AI rule suggestions (new_rule or extend_rule) covering unmatched URLs while keeping existing rules intact (requires an active spendable account, Project Settings update permission for team members, and is unavailable on client portals). Read-only POST: works with read-only API keys. Requires the Scale plan or above and Project Settings read permission for team members.",
+        "description": "Evaluates candidate Shared URL Segmentation rules or Segment Language DSL (dsl_source) against real project URLs (up to 50,000 log URLs or owned cited URLs) without saving. Returns per-segment URL and request coverage, sample matched URLs, and top unmatched URLs. Pass suggest_unmatched=true to receive validated additive AI rule suggestions (new_rule or extend_rule) covering unmatched URLs while keeping existing rules intact (requires an active spendable account, Project Settings update permission for team members, and is unavailable on client portals). Suggestions use the monthly LLM Pulse Agent allowance of the account, and return ERR_QUOTA_EXCEEDED once it is used up. Read-only POST: works with read-only API keys. Requires the Scale plan or above and Project Settings read permission for team members.",
         "operationId": "previewUrlSegmentation",
         "x-mcp-tool": "preview_url_segmentation",
         "x-plan": "scale",
@@ -11313,7 +11382,16 @@
                 "discarded"
               ]
             },
-            "description": "Keep only the tasks in this status. Discarded tasks are never listed, so discarded returns an empty page."
+            "description": "Keep only the tasks in this status. Archived tasks are only listed with archived=true."
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "true lists the archived tasks instead of the others"
           },
           {
             "$ref": "#/components/parameters/Page"
@@ -11340,11 +11418,11 @@
           "GEO Writer"
         ],
         "summary": "Create a GEO Writer task",
-        "x-llms-description": "Create a GEO Writer (formerly Content Intelligence) task (brief, create, update, pr_insights, custom, or product_listing with a product object); processed async.",
+        "x-llms-description": "Create a GEO Writer (formerly Content Intelligence) task (brief, create, update, custom, or product_listing with a product object), processed async; or, with markdown or duplicate_of, a document with its text ready at once and no quota used.",
         "operationId": "createIntelligenceTask",
         "x-mcp-tool": "create_intelligence_task",
         "x-write": true,
-        "description": "Creates a GEO Writer task, processed asynchronously: poll GET /intelligence_tasks/{id} until status is completed. Prompt-based mode takes prompt_id; agentic mode takes custom_topic and/or user_instructions. task_type product_listing is API-only and serves store apps: send a product object (title required) and optionally prompt_ids, and the completed result_data holds ready-to-apply product page copy. Edit and revert it with PATCH /intelligence_tasks/{id} and POST /intelligence_tasks/{id}/revert. Requires a `read_write` scope API key.",
+        "description": "Creates a GEO Writer task, processed asynchronously: poll GET /intelligence_tasks/{id} until status is completed. Prompt-based mode takes prompt_id; agentic mode takes custom_topic and/or user_instructions. task_type product_listing is API-only and serves store apps: send a product object (title required) and optionally prompt_ids, and the completed result_data holds ready-to-apply product page copy. Edit and revert it with PATCH /intelligence_tasks/{id} and POST /intelligence_tasks/{id}/revert. To store a text of your own, send markdown (empty for a blank document) instead of what the AI should write about, or duplicate_of to copy another task: the AI writes nothing, the task is completed in the response, no monthly task is used and no intelligence_task.completed webhook is sent. Requires a `read_write` scope API key.",
         "requestBody": {
           "required": true,
           "content": {
@@ -11381,7 +11459,7 @@
           "GEO Writer"
         ],
         "summary": "Get a GEO Writer task",
-        "x-llms-description": "Get one GEO Writer (formerly Content Intelligence) task with full result_data when completed (accepts numeric id or public_id).",
+        "x-llms-description": "Get one GEO Writer (formerly Content Intelligence) task with full result_data when completed, and the AI answers citing the page it was published as (accepts numeric id or public_id).",
         "operationId": "getIntelligenceTask",
         "x-mcp-tool": "get_intelligence_task",
         "parameters": [
@@ -11400,11 +11478,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Task with result_data when completed",
+            "description": "Task with result_data when completed, and page_citations once published",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IntelligenceTask"
+                  "$ref": "#/components/schemas/IntelligenceTaskReadResponse"
                 }
               }
             }
@@ -11415,12 +11493,12 @@
         "tags": [
           "GEO Writer"
         ],
-        "summary": "Edit GEO Writer task content",
-        "x-llms-description": "Edit the text of a completed GEO Writer task in place: edits maps dotted result_data paths (title, sections.0.content) to replacement text; the generated version is kept for revert.",
+        "summary": "Edit, rename, publish or archive a GEO Writer task",
+        "x-llms-description": "Rename a GEO Writer task (title), say where its text was published (published_url, published_on) to count the AI answers citing it, archive it or bring it back (archived), or edit its generated text in place: edits maps dotted result_data paths (title, sections.0.content) to replacement text; the generated version is kept for revert.",
         "operationId": "updateIntelligenceTaskContent",
         "x-mcp-tool": "update_intelligence_task_content",
         "x-write": true,
-        "description": "Edits the text of a completed task in place. `edits` maps dotted paths into result_data (for example `title` or `sections.0.content`) to replacement text. Only string fields that already exist can change: a path that does not resolve to text, a blank `title`, a value over 20,000 characters or an empty `edits` object is rejected with ERR_INVALID_PARAM and nothing is written. Send the `result_version` you last read with the edits: when the task was regenerated since, the request is refused with ERR_STALE_CONTENT (409), nothing is written and `error.meta.result_version` holds the current token. Without `result_version` the edits apply to whatever the task holds now. Values identical to the stored text are ignored, and the response lists the paths that actually changed. The first edit keeps a copy of the generated output so POST /intelligence_tasks/{id}/revert can restore it; regenerating the task replaces the edited content. Requires a `read_write` scope API key and, for team members, update permission on GEO Writer. On a product_listing task, description_html keeps only p, ul, ol, li, strong, em, h3 and br, with no attributes: other markup is stripped, not refused, so read the stored value from the response. A revert restores the generated description cleaned the same way.",
+        "description": "Renames the task (`title`), records the page its text was published as (`published_url`, with `published_on`), archives it or brings it back (`archived`), and edits the text of a completed task in place (`edits`); send at least one of them. LLM Pulse publishes nothing and never opens that page: the address is what `page_citations` in GET /intelligence_tasks/{id} looks for in the AI answers. `edits` maps dotted paths into result_data (for example `title` or `sections.0.content`) to replacement text. Only string fields that already exist can change: a path that does not resolve to text, a blank `title`, a value over 20,000 characters or an empty `edits` object is rejected with ERR_INVALID_PARAM and nothing is written. Send the `result_version` you last read with the edits: when the task was regenerated since, the request is refused with ERR_STALE_CONTENT (409), nothing is written and `error.meta.result_version` holds the current token. Without `result_version` the edits apply to whatever the task holds now. Values identical to the stored text are ignored, and the response lists the paths that actually changed. The first edit keeps a copy of the generated output so POST /intelligence_tasks/{id}/revert can restore it; regenerating the task replaces the edited content. Once someone edits the document its text lives in `document` and no longer in result_data, so `edits` is refused with ERR_STALE_CONTENT (409): use PATCH /intelligence_tasks/{id}/document, or revert the task first. Requires a `read_write` scope API key and, for team members, update permission on GEO Writer. On a product_listing task, description_html keeps only p, ul, ol, li, strong, em, h3 and br, with no attributes: other markup is stripped, not refused, so read the stored value from the response. A revert restores the generated description cleaned the same way.",
         "parameters": [
           {
             "name": "id",
@@ -11460,7 +11538,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "The task was regenerated since the result_version in the request was read (ERR_STALE_CONTENT). Nothing was written; error.meta.result_version holds the current token. Read the task again and resend the edits",
+            "description": "The task was regenerated since the result_version in the request was read, or its document was edited (ERR_STALE_CONTENT). Nothing was written; error.meta.message says which and error.meta.result_version holds the current token",
             "content": {
               "application/json": {
                 "schema": {
@@ -11484,6 +11562,240 @@
             "$ref": "#/components/responses/UnprocessableEntity"
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "GEO Writer"
+        ],
+        "summary": "Delete a GEO Writer task",
+        "x-llms-description": "Delete a GEO Writer task for good, archived or not, with its document and versions; the monthly quota it used is not given back.",
+        "operationId": "deleteIntelligenceTask",
+        "x-mcp-tool": "delete_intelligence_task",
+        "x-write": true,
+        "description": "Deletes a task for good, archived or not, with its document and its versions. The monthly task it used is not given back. To only take it off the list, archive it with PATCH /intelligence_tasks/{id}. Requires a `read_write` scope API key and, for team members, delete permission on GEO Writer.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Numeric task ID or public_id string token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntelligenceTaskDeleteResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/InsufficientScope"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/intelligence_tasks/{id}/document": {
+      "get": {
+        "tags": [
+          "GEO Writer"
+        ],
+        "summary": "Get the document of a GEO Writer task to edit it",
+        "x-llms-description": "Get the document of a GEO Writer task as it is stored, block by block with ids and a revision, to edit it; also a saved version, or the list of them.",
+        "operationId": "getIntelligenceTaskDocument",
+        "x-mcp-tool": "get_intelligence_task_document",
+        "description": "Returns the document as it is stored, to edit it with PATCH on the same path: its blocks (headings, paragraphs, lists, tables) as Markdown, which joined with a blank line are the whole text. A chart with the project's data is a project-data code block with its settings, not its figures; for the text ready to publish, with its figures, read `document` in GET /intelligence_tasks/{id}. Returns ERR_INVALID_PARAM while the task has no text, and always for a product_listing task.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Numeric task ID or public_id string token"
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Number of a saved version to read instead of the current text"
+          },
+          {
+            "name": "versions",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "true also lists the saved versions, newest first"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document block by block",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntelligenceDocumentResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "GEO Writer"
+        ],
+        "summary": "Edit the document of a GEO Writer task",
+        "x-llms-description": "Edit the document of a GEO Writer task, whole (markdown) or by blocks (changes), its SEO fields and its saved versions; revision refuses an edit made on a text that changed since.",
+        "operationId": "updateIntelligenceTaskDocument",
+        "x-mcp-tool": "update_intelligence_task_document",
+        "x-write": true,
+        "description": "Edits the document as a person does in the app. Send markdown for the whole text, or changes to replace, insert or delete single blocks; seo_title and seo_description; restore_version to put a saved version back; or version_name to name a version. Everything in a request is applied or nothing is. Edits the same person makes within 10 minutes of each other share one version, and each version sends one intelligence_task.updated webhook. With the `revision` you last read, the request is refused with ERR_STALE_CONTENT (409) when what it changes has changed since: for changes, only the blocks it names; for anything else, any part of the document. Without `revision` it applies to whatever the document says now. markdown also starts by hand a task whose generation failed. A chart is a project-data code block with one \"key: value\" per line: kind (mention_rate, competitors, share_of_voice or sources), model (all, or the key of an AI model), prompts (generic or all), weeks (4 or 12) and until (YYYY-MM-DD). Images are taken out of the text, and links must be written inline: a reference link shows as plain text. A document holds up to 300,000 characters, 1,500 blocks of 20,000 characters, 30 charts and 20,000 table cells. Edits use no quota. Requires a `read_write` scope API key and, for team members, update permission on GEO Writer.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Numeric task ID or public_id string token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntelligenceDocumentUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The document after the edit, with the blocks it wrote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntelligenceDocumentUpdateResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/InsufficientScope"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "What the edit changes has changed since the revision in the request was read (ERR_STALE_CONTENT). Nothing was written; error.meta.revision holds the current one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "ERR_STALE_CONTENT",
+                    "message": "The document changed since it was read; its revision is now 14.k3v9q2. Read it again and redo the edit.",
+                    "meta": {
+                      "message": "The document changed since it was read; its revision is now 14.k3v9q2. Read it again and redo the edit.",
+                      "revision": "14.k3v9q2"
+                    }
+                  },
+                  "request_id": "abc-123"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/intelligence_tasks/{id}/regenerate": {
+      "post": {
+        "tags": [
+          "GEO Writer"
+        ],
+        "summary": "Regenerate a GEO Writer task",
+        "x-llms-description": "Have the AI write a GEO Writer task again, or after a failed generation, optionally with new instructions; uses one monthly task and runs async.",
+        "operationId": "regenerateIntelligenceTask",
+        "x-mcp-tool": "regenerate_intelligence_task",
+        "x-write": true,
+        "description": "Queues the task to be written again by the AI, with the instructions or existing content sent here if any (they replace those of the task). Uses one task of the monthly quota. The answer is 202 with status pending: poll GET /intelligence_tasks/{id} until status is completed. The text it replaces stays in the versions of the document. Returns ERR_INVALID_PARAM while the task is already being written or when it says nothing to write about, and ERR_QUOTA_EXCEEDED past the monthly quota. Requires a `read_write` scope API key and, for team members, update permission on GEO Writer.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Numeric task ID or public_id string token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntelligenceTaskRegenerateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntelligenceTask"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/InsufficientScope"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
       }
     },
     "/intelligence_tasks/{id}/revert": {
@@ -11496,7 +11808,7 @@
         "operationId": "revertIntelligenceTaskContent",
         "x-mcp-tool": "revert_intelligence_task_content",
         "x-write": true,
-        "description": "Discards every manual edit on the task and restores the output as it was generated. On a product_listing task, description_html comes back with only p, ul, ol, li, strong, em, h3 and br and no attributes, cleaned like an edit. Returns ERR_INVALID_PARAM when the task has no manual edits. Requires a `read_write` scope API key and, for team members, update permission on GEO Writer.",
+        "description": "Discards every manual edit on the task, those made in the app included, and restores the output as it was generated. The replaced text stays in the versions of the document. On a product_listing task, description_html comes back with only p, ul, ol, li, strong, em, h3 and br and no attributes, cleaned like an edit. Returns ERR_INVALID_PARAM when the task has no manual edits. Requires a `read_write` scope API key and, for team members, update permission on GEO Writer.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -11694,11 +12006,11 @@
           "GEO Writer"
         ],
         "summary": "Send a GEO Writer task to WordPress as a draft",
-        "x-llms-description": "Send a completed GEO Writer article or content update to the connected WordPress site as a new draft; never publishes or edits an existing post.",
+        "x-llms-description": "Send a completed GEO Writer document to the connected WordPress site as a new draft; never publishes or edits an existing post.",
         "operationId": "sendIntelligenceTaskToCms",
         "x-mcp-tool": "send_intelligence_task_to_cms",
         "x-write": true,
-        "description": "Queues a completed create (article) or update task as a new draft on the WordPress site connected to the project: title, slug, HTML body and excerpt. It never publishes and never edits an existing post; an update task becomes a new draft and its source_url names the page it revises. The body is sanitized and its images are left out. The draft is created in the background, so the answer is 202 with the publication in status queued; read the task with GET /intelligence_tasks/{id}, whose cms_drafts gives each draft's status, remote_id, remote_status and edit_url. Sending the same version again creates nothing: it answers the existing publication with created false (200 once it is drafted). Returns ERR_INVALID_PARAM for a task that is not a completed article or update, ERR_LIMIT_REACHED past the daily draft limit of the site, and the connection errors of GET /cms/content. Requires a `read_write` scope API key and, for team members, the send permission on WordPress. Not available on a white-label portal host.",
+        "description": "Queues the current text of a completed task (any type but product_listing, with the changes made in the app) as a new draft on the WordPress site connected to the project: title, slug, HTML body and excerpt. It never publishes and never edits an existing post; an update task becomes a new draft and its source_url names the page it revises. The body is sanitized and its images are left out. The draft is created in the background, so the answer is 202 with the publication in status queued; read the task with GET /intelligence_tasks/{id}, whose cms_drafts gives each draft's status, remote_id, remote_status and edit_url. Sending the same version again creates nothing: it answers the existing publication with created false (200 once it is drafted). Returns ERR_INVALID_PARAM for a task that is not completed or has no text, ERR_LIMIT_REACHED past the daily draft limit of the site, and the connection errors of GET /cms/content. Requires a `read_write` scope API key and, for team members, the send permission on WordPress. Not available on a white-label portal host.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -11823,11 +12135,11 @@
           "Technical GEO Reports"
         ],
         "summary": "Run technical GEO analysis",
-        "x-llms-description": "Run the full nine-report technical GEO analysis bundle for a URL + country. The bundle starts only when nine daily units remain; each successfully created report uses one unit, and reports that are not created use none. Optional output_language_code (ISO 639-1, or auto to keep the language of the website) sets the language of the llms.txt files.",
+        "x-llms-description": "Run the full seven-report technical GEO analysis bundle for a URL + country. The bundle starts only when seven daily units remain; each successfully created report uses one unit, and reports that are not created use none. Optional output_language_code (ISO 639-1, or auto to keep the language of the website) sets the language of the llms.txt files.",
         "operationId": "createTechnicalGeoReports",
         "x-mcp-tool": "create_technical_geo_report",
         "x-write": true,
-        "description": "Launches the full nine-report technical GEO analysis bundle for a URL + country. The bundle starts only when at least nine daily units remain. Each successfully created report uses one unit; a report that is not created uses none. Daily allocations vary by account. Each report runs in a background job. Requires a `read_write` scope API key.",
+        "description": "Launches the full seven-report technical GEO analysis bundle for a URL + country. The bundle starts only when at least seven daily units remain. Each successfully created report uses one unit; a report that is not created uses none. Daily allocations vary by account. Each report runs in a background job. Requires a `read_write` scope API key.",
         "requestBody": {
           "required": true,
           "content": {
@@ -12725,6 +13037,412 @@
         }
       }
     },
+    "/agent_readiness": {
+      "get": {
+        "tags": [
+          "GEO Audits"
+        ],
+        "summary": "Get Agent Readiness snapshot",
+        "x-llms-description": "Return the latest Agent Readiness snapshot for a project across 5 progressive readiness levels, including blocking checks and individual protocol and page checks.",
+        "operationId": "getAgentReadiness",
+        "x-mcp-tool": "get_agent_readiness",
+        "x-plan": "agent_readiness_access",
+        "description": "Returns the latest completed (or in-flight) Agent Readiness scan for a project, including its 5-level progressive readiness score, grade, blocking check IDs for the next level, level breakdown, and individual checks.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "include_checks",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Include the full checks array in the response (default true)."
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            },
+            "description": "Filter checks to one readiness level (1 Reachable through 5 Transactable)."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "warn",
+                "fail",
+                "info"
+              ]
+            },
+            "description": "Filter checks by status."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest Agent Readiness snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentReadinessResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/agent_readiness/scan": {
+      "post": {
+        "tags": [
+          "GEO Audits"
+        ],
+        "summary": "Run Agent Readiness scan",
+        "x-llms-description": "Queue an on-demand Agent Readiness scan for a project domain across domain protocols and sampled pages.",
+        "operationId": "runAgentReadiness",
+        "x-mcp-tool": "run_agent_readiness",
+        "x-plan": "agent_readiness_access",
+        "x-write": true,
+        "description": "Queues a new Agent Readiness scan for the project domain, returning the queued scan immediately (or the existing in-flight scan when one is already running). Subject to a 15-minute cooldown and 6 manual scans per hour per project. Requires a `read_write` scope API key.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentReadinessScanLaunchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Queued Agent Readiness scan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentReadinessScanLaunchResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/InsufficientScope"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/agent_readiness/pages": {
+      "get": {
+        "tags": [
+          "GEO Audits"
+        ],
+        "summary": "List Agent Readiness page checks",
+        "x-llms-description": "List sampled and ad-hoc Agent Readiness page checks for a project with HTTP status, TTFB, JS rendering status and failing check IDs.",
+        "operationId": "listAgentReadinessPages",
+        "x-mcp-tool": "list_agent_readiness_pages",
+        "x-plan": "agent_readiness_access",
+        "description": "Lists sampled and ad-hoc Agent Readiness page checks for a project, newest first. Supports flat and CSV output.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "home",
+                "cited",
+                "crawler",
+                "sitemap",
+                "manual"
+              ]
+            },
+            "description": "Filter by how the URL entered the check set."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "completed",
+                "failed"
+              ]
+            },
+            "description": "Filter by page check status."
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated Agent Readiness page checks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentReadinessPageCheckList"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/agent_readiness/check_url": {
+      "post": {
+        "tags": [
+          "GEO Audits"
+        ],
+        "summary": "Check a URL for Agent Readiness",
+        "x-llms-description": "Queue an ad-hoc Agent Readiness check for a single public HTTP or HTTPS URL in a project.",
+        "operationId": "checkUrlReadiness",
+        "x-mcp-tool": "check_url_readiness",
+        "x-plan": "agent_readiness_access",
+        "x-write": true,
+        "description": "Queues an ad-hoc Agent Readiness check for a single public HTTP or HTTPS URL in the project. Private, loopback and non-HTTP URLs are refused with 422 ERR_INVALID_PARAM. Requires a `read_write` scope API key.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentReadinessCheckUrlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Queued URL readiness check",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentReadinessCheckUrlResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/InsufficientScope"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/agent_simulations": {
+      "get": {
+        "tags": [
+          "GEO Audits"
+        ],
+        "summary": "List Agent Simulation runs",
+        "x-llms-description": "List synthetic Agent Simulation runs for a project, including model tier, credits charged, outcome, blocker category, step count and duration.",
+        "operationId": "listAgentSimulations",
+        "x-mcp-tool": "list_agent_simulations",
+        "x-plan": "agent_simulation_access",
+        "description": "Lists synthetic Agent Simulation runs for a project, newest first. Requires Scale plan or above.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "completed",
+                "failed",
+                "canceled"
+              ]
+            },
+            "description": "Filter by run status."
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "succeeded",
+                "blocked",
+                "failed",
+                "timeout",
+                "budget_exceeded",
+                "canceled"
+              ]
+            },
+            "description": "Filter by final simulation outcome."
+          },
+          {
+            "name": "agent_profile",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fast",
+                "standard",
+                "frontier"
+              ]
+            },
+            "description": "Filter by model tier (`fast`, `standard`, `frontier`)."
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "$ref": "#/components/parameters/Output"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated Agent Simulation runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSimulationRunList"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "GEO Audits"
+        ],
+        "summary": "Launch an Agent Simulation run",
+        "x-llms-description": "Queue a synthetic Agent Simulation run against a public URL for a goal prompt using monthly simulation credits.",
+        "operationId": "runAgentSimulation",
+        "x-mcp-tool": "run_agent_simulation",
+        "x-plan": "agent_simulation_access",
+        "x-write": true,
+        "description": "Queues a synthetic Agent Simulation run against a public HTTP or HTTPS URL. Spends monthly simulation credits (`fast`: 1, `standard`: 5, `frontier`: 20; credits expire monthly with no rollover). Requires Scale plan or above and a `read_write` scope API key.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentSimulationCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Queued Agent Simulation run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSimulationRunCreated"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/agent_simulations/{id}": {
+      "get": {
+        "tags": [
+          "GEO Audits"
+        ],
+        "summary": "Get an Agent Simulation run and trace",
+        "x-llms-description": "Return a single Agent Simulation run with its step-by-step trace, URLs visited, blockers encountered, reasoning and outcome.",
+        "operationId": "getAgentSimulation",
+        "x-mcp-tool": "get_agent_simulation",
+        "x-plan": "agent_simulation_access",
+        "description": "Returns a single Agent Simulation run and its ordered step-by-step trace. Requires Scale plan or above.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Simulation run public ID."
+          },
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Agent Simulation run detail with step trace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSimulationRunDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/annotations": {
       "get": {
         "tags": [
@@ -13570,7 +14288,8 @@
         "x-llms-description": "Store app setup: whether the account may use a store integration and which project a store domain maps to, plus candidate projects. Not available to white-label or embed accounts.",
         "operationId": "getStoreConnection",
         "x-rest-only": "Called by the store app (Shopify) to read its own connection, not by agents.",
-        "description": "Tells a store app whether the API key's account can use it and which project the store belongs to: the live project whose domain equals the store domain, else one whose domain is a parent or a subdomain of it, else null. candidates lists every live project of the account so the app can offer a picker. Pitch projects are never matched or listed, since a store is a data connection a pitch project does not take. Takes no project_id. Not available to accounts with a white-label portal or an embed (ERR_INTEGRATION_UNAVAILABLE).",
+        "x-write": true,
+        "description": "Tells a store app whether the API key's account can use it and which project the store belongs to: the live project whose domain equals the store domain, else one whose domain is a parent or a subdomain of it, else null. candidates lists every live project of the account so the app can offer a picker. Pitch projects are never matched or listed, since a store is a data connection a pitch project does not take. Takes no project_id. Requires a `read_write` scope API key (ERR_INSUFFICIENT_SCOPE on a read-only key). Not available to accounts with a white-label portal or an embed (ERR_INTEGRATION_UNAVAILABLE).",
         "parameters": [
           {
             "name": "platform",
@@ -13606,7 +14325,14 @@
             }
           },
           "403": {
-            "$ref": "#/components/responses/IntegrationUnavailable"
+            "description": "An account with a white-label portal or an embed answers ERR_INTEGRATION_UNAVAILABLE, and a read-only API key answers ERR_INSUFFICIENT_SCOPE, with the same status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "422": {
             "$ref": "#/components/responses/UnprocessableEntity"
@@ -14074,7 +14800,8 @@
                               "bing_ai_mode",
                               "bing_ai_overview",
                               "baidu_wenxin",
-                              "walmart_sparky"
+                              "walmart_sparky",
+                              "mistral"
                             ]
                           },
                           "label": {
@@ -14286,7 +15013,8 @@
                         "bing_ai_mode",
                         "bing_ai_overview",
                         "baidu_wenxin",
-                        "walmart_sparky"
+                        "walmart_sparky",
+                        "mistral"
                       ]
                     },
                     "description": "Non-empty array of AI models to execute for each prompt."
@@ -14572,7 +15300,8 @@
                 "bing_ai_mode",
                 "bing_ai_overview",
                 "baidu_wenxin",
-                "walmart_sparky"
+                "walmart_sparky",
+                "mistral"
               ]
             },
             "description": "Filter results to one AI model."
@@ -18261,7 +18990,8 @@
             "bing_ai_mode",
             "bing_ai_overview",
             "baidu_wenxin",
-            "walmart_sparky"
+            "walmart_sparky",
+            "mistral"
           ]
         },
         "description": "Filter by one AI model. It must be a model enabled for the API key's user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message."
@@ -18291,7 +19021,8 @@
             "bing_ai_mode",
             "bing_ai_overview",
             "baidu_wenxin",
-            "walmart_sparky"
+            "walmart_sparky",
+            "mistral"
           ]
         },
         "description": "Filter by one AI model. It must be a model enabled for the API key's user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message. The legacy values google-ai-mode and google-ai-overview are also accepted, as ai_mode and ai_overview."
@@ -18321,7 +19052,8 @@
             "bing_ai_mode",
             "bing_ai_overview",
             "baidu_wenxin",
-            "walmart_sparky"
+            "walmart_sparky",
+            "mistral"
           ]
         },
         "description": "Filter by one AI model. Only chatgpt, ai_overview, ai_mode, perplexity, gemini, naver_ai, baidu_ai, naver_ai_tab, qwen, doubao, bing_ai_mode, bing_ai_overview and baidu_wenxin are accepted: any other value, including another model enabled for the API key's user, returns 422 ERR_INVALID_PARAM (invalid model). One of those thirteen that the user has not enabled also returns 422 ERR_INVALID_PARAM, with the valid values in the message."
@@ -19311,7 +20043,8 @@
                         "bing_ai_mode",
                         "bing_ai_overview",
                         "baidu_wenxin",
-                        "walmart_sparky"
+                        "walmart_sparky",
+                        "mistral"
                       ]
                     },
                     "description": "The AI models the run asks, fixed when it starts"
@@ -19352,7 +20085,8 @@
                         "bing_ai_mode",
                         "bing_ai_overview",
                         "baidu_wenxin",
-                        "walmart_sparky"
+                        "walmart_sparky",
+                        "mistral"
                       ]
                     }
                   },
@@ -21318,6 +22052,277 @@
           }
         }
       },
+      "AiModelCitationsPerAnswerResponse": {
+        "type": "object",
+        "description": "How many URLs each AI model cites in the project's answers. The window starts at the tracking period holding its first day, and summary, by_model and chart count that same window.",
+        "required": [
+          "project_id",
+          "from",
+          "to",
+          "cadence",
+          "filters",
+          "summary",
+          "by_model",
+          "chart"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the tracking period holding the first day asked for"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cadence": {
+            "type": "string",
+            "description": "The account's current tracking cadence: daily, weekly or monthly. Chart periods before a switch from weekly to daily stay weekly."
+          },
+          "filters": {
+            "type": "object",
+            "description": "The prompt filters the counts were computed with, as the server resolved them. A filter that was not given is left out.",
+            "properties": {
+              "country_code": {
+                "type": "string",
+                "description": "Comma-separated country codes"
+              },
+              "location_id": {
+                "type": "string",
+                "description": "Comma-separated location ids or none"
+              },
+              "language_code": {
+                "type": "string",
+                "description": "Comma-separated language codes"
+              },
+              "collection_id": {
+                "type": "string",
+                "description": "Comma-separated collection ids"
+              },
+              "prompt_type": {
+                "type": "string",
+                "description": "Comma-separated prompt types"
+              },
+              "brand_kind": {
+                "type": "string"
+              }
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AiModelCitationTotals"
+          },
+          "by_model": {
+            "type": "array",
+            "description": "One row per model read, in the order of the AI Model Insights page. A model without answers in the window keeps its row, with counts at 0 and averages and rates null.",
+            "items": {
+              "allOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "model"
+                  ],
+                  "properties": {
+                    "model": {
+                      "type": "string",
+                      "enum": [
+                        "chatgpt",
+                        "perplexity",
+                        "ai_mode",
+                        "ai_overview",
+                        "gemini",
+                        "copilot",
+                        "amazon_rufus",
+                        "claude",
+                        "grok",
+                        "deepseek",
+                        "naver_ai",
+                        "baidu_ai",
+                        "meta_ai",
+                        "naver_ai_tab",
+                        "qwen",
+                        "doubao",
+                        "bing_ai_mode",
+                        "bing_ai_overview",
+                        "baidu_wenxin",
+                        "walmart_sparky",
+                        "mistral"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "$ref": "#/components/schemas/AiModelCitationTotals"
+                }
+              ]
+            }
+          },
+          "chart": {
+            "type": "array",
+            "description": "One row per tracking period and model holding an answer, oldest first. A period in which a model did not answer has no row for it; a rate of 0 is a real 0.",
+            "items": {
+              "allOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "date",
+                    "model"
+                  ],
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "format": "date",
+                      "description": "First day of the tracking period"
+                    },
+                    "model": {
+                      "type": "string",
+                      "enum": [
+                        "chatgpt",
+                        "perplexity",
+                        "ai_mode",
+                        "ai_overview",
+                        "gemini",
+                        "copilot",
+                        "amazon_rufus",
+                        "claude",
+                        "grok",
+                        "deepseek",
+                        "naver_ai",
+                        "baidu_ai",
+                        "meta_ai",
+                        "naver_ai_tab",
+                        "qwen",
+                        "doubao",
+                        "bing_ai_mode",
+                        "bing_ai_overview",
+                        "baidu_wenxin",
+                        "walmart_sparky",
+                        "mistral"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "$ref": "#/components/schemas/AiModelCitationRates"
+                }
+              ]
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AiModelCitationRates": {
+        "type": "object",
+        "description": "Answers, their average number of citations and the share of them under or over each limit. A rate is a percentage of the answers. Averages and rates are null with no answer behind them.",
+        "required": [
+          "answers",
+          "average_citations",
+          "no_citations_rate",
+          "more_than_5_rate",
+          "more_than_10_rate"
+        ],
+        "properties": {
+          "answers": {
+            "type": "integer",
+            "description": "Finished answers with a result"
+          },
+          "average_citations": {
+            "type": "number",
+            "nullable": true,
+            "description": "Cited URLs per answer, background sources included"
+          },
+          "no_citations_rate": {
+            "type": "number",
+            "nullable": true
+          },
+          "more_than_5_rate": {
+            "type": "number",
+            "nullable": true
+          },
+          "more_than_10_rate": {
+            "type": "number",
+            "nullable": true
+          }
+        }
+      },
+      "AiModelCitationTotals": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AiModelCitationRates"
+          },
+          {
+            "type": "object",
+            "required": [
+              "citations",
+              "visible_citations",
+              "average_visible_citations",
+              "no_citations",
+              "more_than_5",
+              "more_than_10",
+              "distribution"
+            ],
+            "properties": {
+              "citations": {
+                "type": "integer",
+                "description": "URLs cited in the answers, background sources included; a URL counts once per answer"
+              },
+              "visible_citations": {
+                "type": "integer",
+                "description": "The part of citations the answers show, without background sources"
+              },
+              "average_visible_citations": {
+                "type": "number",
+                "nullable": true,
+                "description": "Visible citations per answer"
+              },
+              "no_citations": {
+                "type": "integer",
+                "description": "Answers that cite no URL"
+              },
+              "more_than_5": {
+                "type": "integer",
+                "description": "Answers that cite more than 5 URLs"
+              },
+              "more_than_10": {
+                "type": "integer",
+                "description": "Answers that cite more than 10 URLs"
+              },
+              "distribution": {
+                "type": "object",
+                "description": "Answers by the number of URLs they cite. The five bands add up to answers.",
+                "required": [
+                  "none",
+                  "from_1_to_5",
+                  "from_6_to_10",
+                  "from_11_to_20",
+                  "over_20"
+                ],
+                "properties": {
+                  "none": {
+                    "type": "integer"
+                  },
+                  "from_1_to_5": {
+                    "type": "integer"
+                  },
+                  "from_6_to_10": {
+                    "type": "integer"
+                  },
+                  "from_11_to_20": {
+                    "type": "integer"
+                  },
+                  "over_20": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
       "AiModelInsightsReportFiltersEcho": {
         "type": "object",
         "description": "The filters a position distribution or AI Overview report was computed with, as the server resolved them. A filter that was not given is left out, except from, to, granularity and competitors.",
@@ -22714,7 +23719,8 @@
                         "bing_ai_mode",
                         "bing_ai_overview",
                         "baidu_wenxin",
-                        "walmart_sparky"
+                        "walmart_sparky",
+                        "mistral"
                       ]
                     },
                     "executed_at": {
@@ -24008,7 +25014,7 @@
           "suggest_unmatched": {
             "type": "boolean",
             "default": false,
-            "description": "When true, generates validated additive AI rule suggestions covering unmatched URLs while keeping existing rules intact."
+            "description": "When true, generates validated additive AI rule suggestions covering unmatched URLs while keeping existing rules intact. They use the monthly LLM Pulse Agent allowance of the account."
           }
         }
       },
@@ -26089,8 +27095,7 @@
       "IntelligenceTaskCreateRequest": {
         "type": "object",
         "required": [
-          "project_id",
-          "task_type"
+          "project_id"
         ],
         "properties": {
           "project_id": {
@@ -26102,11 +27107,10 @@
               "brief",
               "create",
               "update",
-              "pr_insights",
               "custom",
               "product_listing"
             ],
-            "description": "product_listing is API-only: it needs product and returns ready-to-apply product page copy"
+            "description": "Required unless markdown (which takes custom by default) or duplicate_of is sent. product_listing is API-only: it needs product and returns ready-to-apply product page copy"
           },
           "prompt_id": {
             "type": "integer",
@@ -26139,18 +27143,61 @@
               "type": "integer"
             },
             "description": "product_listing only: up to 20 project prompts the copy should answer"
+          },
+          "markdown": {
+            "type": "string",
+            "maxLength": 300000,
+            "description": "The text of the document, title included, for a task the AI does not write; empty for a blank document. Not with the fields that tell the AI what to write"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "With markdown or duplicate_of: the name of the task. By default, the first heading of the text or the name of the original"
+          },
+          "seo_title": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "With markdown: title proposed for search results"
+          },
+          "seo_description": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "With markdown: description proposed for search results"
+          },
+          "duplicate_of": {
+            "type": "string",
+            "description": "ID or public_id of the task of the project to copy, with its current text. Its versions are not copied"
           }
         }
       },
       "IntelligenceTaskUpdateRequest": {
         "type": "object",
         "required": [
-          "project_id",
-          "edits"
+          "project_id"
         ],
         "properties": {
           "project_id": {
             "type": "integer"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "New name of the task. The heading of its text stays as it is"
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "true archives the task, false brings an archived one back"
+          },
+          "published_url": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Address of the page the text was published as, on any site. From then on page_citations in GET /intelligence_tasks/{id} counts the AI answers citing it. Empty stops counting",
+            "example": "https://example.com/blog/ai-visibility"
+          },
+          "published_on": {
+            "type": "string",
+            "format": "date",
+            "description": "Day that page was published, not in the future. Today for a new address sent without it"
           },
           "edits": {
             "type": "object",
@@ -26168,6 +27215,353 @@
             "nullable": true,
             "description": "Optional. The result_version of the task as last read. When sent, the edit is refused with ERR_STALE_CONTENT (409) and nothing is written if the task was regenerated since. Omitted, null or empty, the edits apply to whatever the task holds now",
             "example": "1775642580"
+          }
+        }
+      },
+      "IntelligenceTaskDocument": {
+        "type": "object",
+        "nullable": true,
+        "description": "The current text of the task, with every edit made to it. Null until status is completed, and always null for product_listing",
+        "required": [
+          "title",
+          "seo_title",
+          "seo_description",
+          "markdown",
+          "revision",
+          "edited_at"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The first heading of the text, or the document's name when it has none"
+          },
+          "seo_title": {
+            "type": "string",
+            "nullable": true,
+            "description": "Title proposed for search results"
+          },
+          "seo_description": {
+            "type": "string",
+            "nullable": true,
+            "description": "Description proposed for search results"
+          },
+          "markdown": {
+            "type": "string",
+            "description": "The whole text as Markdown, title included. A chart with the project's data comes as a table of its figures at the time of the request"
+          },
+          "html": {
+            "type": "string",
+            "description": "The same text as HTML without scripts, styles or images. The MCP tools leave it out"
+          },
+          "revision": {
+            "type": "string",
+            "description": "Which text this is. Send it with PATCH /intelligence_tasks/{id}/document to have the edit refused when the text has changed since. Treat it as opaque text",
+            "example": "14.k3v9q2"
+          },
+          "edited_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When someone last edited the document; null while the text is as generated"
+          }
+        }
+      },
+      "IntelligenceDocumentBlock": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "markdown"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Names the block in an edit"
+          },
+          "type": {
+            "type": "string",
+            "description": "heading, paragraph, list, table, quote, code or divider, or data for a chart with the project's data"
+          },
+          "markdown": {
+            "type": "string"
+          }
+        }
+      },
+      "IntelligenceDocumentVersion": {
+        "type": "object",
+        "required": [
+          "number",
+          "name",
+          "origin",
+          "author_user_id",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "generated",
+              "hand",
+              "agent",
+              "restored",
+              "api",
+              "copy"
+            ],
+            "description": "What left the text like this. generated is a generation, hand an edit in the app, agent a change of the document's agent, api an edit through the API or an AI assistant, restored an earlier version put back, and copy the text a copied document started with"
+          },
+          "author_user_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "IntelligenceDocumentSource": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "task_id",
+          "title",
+          "seo_title",
+          "seo_description",
+          "revision",
+          "edited_at",
+          "version",
+          "blocks"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "task_id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string",
+            "description": "Name of the task"
+          },
+          "seo_title": {
+            "type": "string",
+            "nullable": true
+          },
+          "seo_description": {
+            "type": "string",
+            "nullable": true
+          },
+          "revision": {
+            "type": "string",
+            "description": "Which text the document has now, to send back with an edit. Treat it as opaque text",
+            "example": "14.k3v9q2"
+          },
+          "edited_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Number of the version these blocks belong to; null while nothing has been saved"
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntelligenceDocumentBlock"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "IntelligenceDocumentResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IntelligenceDocumentSource"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "versions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IntelligenceDocumentVersion"
+                },
+                "description": "The saved versions, newest first. Only with versions=true"
+              }
+            }
+          }
+        ]
+      },
+      "IntelligenceDocumentUpdateResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IntelligenceDocumentSource"
+          },
+          {
+            "type": "object",
+            "required": [
+              "changed"
+            ],
+            "properties": {
+              "changed": {
+                "type": "boolean",
+                "description": "Whether the text or the SEO fields changed. blocks holds only the blocks this edit wrote"
+              }
+            }
+          }
+        ]
+      },
+      "IntelligenceDocumentUpdateRequest": {
+        "type": "object",
+        "required": [
+          "project_id"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "revision": {
+            "type": "string",
+            "description": "The revision as last read. When sent, the edit is refused with ERR_STALE_CONTENT (409) if what it changes has changed since",
+            "example": "14.k3v9q2"
+          },
+          "changes": {
+            "type": "array",
+            "maxItems": 200,
+            "description": "Edits of single blocks. replace and delete take id; insert puts markdown after the block in after (\"start\" for the top, the end without it)",
+            "items": {
+              "type": "object",
+              "required": [
+                "op"
+              ],
+              "properties": {
+                "op": {
+                  "type": "string",
+                  "enum": [
+                    "replace",
+                    "insert",
+                    "delete"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string"
+                },
+                "markdown": {
+                  "type": "string"
+                }
+              }
+            },
+            "example": [
+              {
+                "op": "replace",
+                "id": "b4",
+                "markdown": "AI visibility is the share of AI answers that mention your brand."
+              },
+              {
+                "op": "insert",
+                "after": "b4",
+                "markdown": "## How to measure it"
+              }
+            ]
+          },
+          "markdown": {
+            "type": "string",
+            "maxLength": 300000,
+            "description": "The whole new text, title included. Not with changes"
+          },
+          "seo_title": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Empty clears it"
+          },
+          "seo_description": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Empty clears it"
+          },
+          "restore_version": {
+            "type": "integer",
+            "description": "Number of the version to put back, as a new version. Not with other text"
+          },
+          "version_name": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Name for the version this edit leaves, or for the one in version. Empty clears it"
+          },
+          "version": {
+            "type": "integer",
+            "description": "Number of the version version_name names"
+          }
+        }
+      },
+      "IntelligenceTaskRegenerateRequest": {
+        "type": "object",
+        "required": [
+          "project_id"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "user_instructions": {
+            "type": "string",
+            "description": "Replaces the instructions of the task"
+          },
+          "existing_content": {
+            "type": "string",
+            "description": "For an update task: replaces the content to rewrite"
+          },
+          "existing_content_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "For an update task: replaces the URL to rewrite"
+          }
+        }
+      },
+      "IntelligenceTaskDeleteResponse": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "deleted",
+          "id",
+          "title",
+          "request_id"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "deleted": {
+            "type": "boolean",
+            "description": "Always true"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
           }
         }
       },
@@ -26222,7 +27616,10 @@
           "result_data": {
             "type": "object",
             "nullable": true,
-            "description": "The generated content once status is completed; null before that. A product_listing task returns title, summary, description_html (p, ul, ol, li, strong, em, h3 and br only), faq (question and answer pairs), seo_title, seo_description, image_alts (image_id and alt), changes (field and reason) and labels"
+            "description": "The content as the AI wrote it, once status is completed; null before that. Edits of the document live in document, not here. A product_listing task returns title, summary, description_html (p, ul, ol, li, strong, em, h3 and br only), faq (question and answer pairs), seo_title, seo_description, image_alts (image_id and alt), changes (field and reason) and labels"
+          },
+          "document": {
+            "$ref": "#/components/schemas/IntelligenceTaskDocument"
           },
           "error_message": {
             "type": "string",
@@ -26240,6 +27637,23 @@
             "type": "string",
             "nullable": true,
             "format": "date-time"
+          },
+          "archived_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the task was archived; null unless it is"
+          },
+          "published_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Address of the page the text was published as, once someone says it; null until then"
+          },
+          "published_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Day that page was published"
           },
           "manually_edited_at": {
             "type": "string",
@@ -26266,6 +27680,141 @@
           },
           "request_id": {
             "type": "string"
+          }
+        }
+      },
+      "IntelligenceTaskReadResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IntelligenceTask"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "page_citations": {
+                "$ref": "#/components/schemas/IntelligencePageCitations"
+              }
+            }
+          }
+        ]
+      },
+      "IntelligencePageCitations": {
+        "type": "object",
+        "nullable": true,
+        "description": "The AI answers to the project's prompts that cite the page in published_url, from the AI models the project tracks now. Null while the task is not published, and for whoever may not see the project's citations. It shows how citations moved, not why",
+        "required": [
+          "counted_from",
+          "cited_answers",
+          "answers",
+          "citation_rate",
+          "first_cited_on",
+          "by_model",
+          "granularity",
+          "over_time",
+          "before"
+        ],
+        "properties": {
+          "counted_from": {
+            "type": "string",
+            "format": "date",
+            "description": "First day counted, the one after published_on; at most the last six months"
+          },
+          "cited_answers": {
+            "type": "integer",
+            "description": "Answers since counted_from that cite the page. An answer counts once"
+          },
+          "answers": {
+            "type": "integer",
+            "description": "All the answers since counted_from. 0 until the first ones arrive"
+          },
+          "citation_rate": {
+            "type": "number",
+            "nullable": true,
+            "description": "cited_answers as a percentage of answers; null without answers"
+          },
+          "first_cited_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Day of the first of those answers; null while none cites it"
+          },
+          "by_model": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "model",
+                "cited_answers",
+                "answers"
+              ],
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "cited_answers": {
+                  "type": "integer"
+                },
+                "answers": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "granularity": {
+            "type": "string",
+            "description": "What each entry of over_time covers: week, or month for projects tracked monthly"
+          },
+          "over_time": {
+            "type": "array",
+            "description": "Answers citing the page, by the first day of each week or month with answers, those of before included when some cited it then",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "cited_answers"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "cited_answers": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "before": {
+            "type": "object",
+            "nullable": true,
+            "description": "The same count for the 4 weeks up to published_on, 3 months for projects tracked monthly; answers is 0 when there were none then, and before is null once the page is over six months old",
+            "required": [
+              "from",
+              "to",
+              "cited_answers",
+              "answers",
+              "citation_rate"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date"
+              },
+              "to": {
+                "type": "string",
+                "format": "date"
+              },
+              "cited_answers": {
+                "type": "integer"
+              },
+              "answers": {
+                "type": "integer"
+              },
+              "citation_rate": {
+                "type": "number",
+                "nullable": true
+              }
+            }
           }
         }
       },
@@ -28394,8 +29943,7 @@
                 "crawlability",
                 "schema",
                 "content_readiness",
-                "discoverability",
-                "site_structure"
+                "discoverability"
               ]
             }
           },
@@ -29820,6 +31368,734 @@
           }
         }
       },
+      "AgentReadinessLevelSummary": {
+        "type": "object",
+        "required": [
+          "level",
+          "key",
+          "score",
+          "passed",
+          "warnings",
+          "failed",
+          "informational",
+          "total",
+          "unlocked"
+        ],
+        "properties": {
+          "level": {
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "score": {
+            "type": "integer"
+          },
+          "passed": {
+            "type": "integer"
+          },
+          "warnings": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "informational": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "unlocked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AgentReadinessCheck": {
+        "type": "object",
+        "required": [
+          "id",
+          "level",
+          "category",
+          "severity",
+          "status",
+          "failing_pages"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "type": "integer"
+          },
+          "category": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "failing_pages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AgentReadinessResponse": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "status",
+          "blocking_check_ids",
+          "pages_count",
+          "failing_pages_count",
+          "summary",
+          "levels",
+          "edge_mismatches_count",
+          "checks",
+          "app_url"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "scan_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "domain": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "queued",
+              "running",
+              "completed",
+              "failed"
+            ]
+          },
+          "trigger": {
+            "type": "string",
+            "nullable": true
+          },
+          "level": {
+            "type": "integer",
+            "nullable": true
+          },
+          "level_key": {
+            "type": "string",
+            "nullable": true
+          },
+          "next_level": {
+            "type": "integer",
+            "nullable": true
+          },
+          "next_level_key": {
+            "type": "string",
+            "nullable": true
+          },
+          "overall_score": {
+            "type": "integer",
+            "nullable": true
+          },
+          "grade": {
+            "type": "string",
+            "nullable": true
+          },
+          "blocking_check_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pages_count": {
+            "type": "integer"
+          },
+          "failing_pages_count": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "object",
+            "required": [
+              "passed",
+              "warnings",
+              "failed",
+              "informational",
+              "total"
+            ],
+            "properties": {
+              "passed": {
+                "type": "integer"
+              },
+              "warnings": {
+                "type": "integer"
+              },
+              "failed": {
+                "type": "integer"
+              },
+              "informational": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              }
+            }
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentReadinessLevelSummary"
+            }
+          },
+          "edge_mismatches_count": {
+            "type": "integer"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentReadinessCheck"
+            }
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "app_url": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentReadinessScanLaunchRequest": {
+        "type": "object",
+        "required": [
+          "project_id"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          }
+        }
+      },
+      "AgentReadinessScanLaunchResponse": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "scan_id",
+          "domain",
+          "status",
+          "trigger",
+          "created_at",
+          "app_url"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "scan_id": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "app_url": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentReadinessPageCheck": {
+        "type": "object",
+        "required": [
+          "id",
+          "url",
+          "source",
+          "status",
+          "js_rendered",
+          "failing_check_ids",
+          "failing_checks_count",
+          "app_url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "http_status": {
+            "type": "integer",
+            "nullable": true
+          },
+          "ttfb_ms": {
+            "type": "integer",
+            "nullable": true
+          },
+          "js_rendered": {
+            "type": "boolean"
+          },
+          "failing_check_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "failing_checks_count": {
+            "type": "integer"
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "app_url": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentReadinessPageCheckList": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "page",
+          "per_page",
+          "total",
+          "data"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentReadinessPageCheck"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentReadinessCheckUrlRequest": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "url"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string",
+            "description": "Public HTTP or HTTPS URL to check"
+          }
+        }
+      },
+      "AgentReadinessCheckUrlResponse": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "id",
+          "url",
+          "source",
+          "status",
+          "created_at",
+          "app_url"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "app_url": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentSimulationStep": {
+        "type": "object",
+        "required": [
+          "step",
+          "action",
+          "console_errors_count",
+          "has_screenshot"
+        ],
+        "properties": {
+          "step": {
+            "type": "integer"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "action": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          },
+          "page_title": {
+            "type": "string",
+            "nullable": true
+          },
+          "http_status": {
+            "type": "integer",
+            "nullable": true
+          },
+          "reasoning": {
+            "type": "string",
+            "nullable": true
+          },
+          "blocker": {
+            "type": "string",
+            "nullable": true
+          },
+          "console_errors_count": {
+            "type": "integer"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "nullable": true
+          },
+          "has_screenshot": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AgentSimulationRun": {
+        "type": "object",
+        "required": [
+          "id",
+          "agent_profile",
+          "model",
+          "access_mode",
+          "mode",
+          "trigger",
+          "goal_prompt",
+          "target_url",
+          "status",
+          "credits_charged",
+          "credits_refunded",
+          "steps_count",
+          "created_at",
+          "app_url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "agent_profile": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "standard",
+              "frontier"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "access_mode": {
+            "type": "string",
+            "enum": [
+              "browser",
+              "fetch"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "branded",
+              "non_branded"
+            ]
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "api",
+              "mcp"
+            ]
+          },
+          "goal_prompt": {
+            "type": "string"
+          },
+          "target_url": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "canceled"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "succeeded",
+              "blocked",
+              "failed",
+              "timeout",
+              "budget_exceeded",
+              "canceled",
+              null
+            ]
+          },
+          "blocker_category": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "none",
+              "waf_403",
+              "captcha_wall",
+              "auth_wall",
+              "js_hydration_missing",
+              "unlabeled_control_a11y",
+              "pricing_hidden",
+              "broken_link_404",
+              "timeout",
+              null
+            ]
+          },
+          "credits_charged": {
+            "type": "integer"
+          },
+          "credits_refunded": {
+            "type": "boolean"
+          },
+          "steps_count": {
+            "type": "integer"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "nullable": true
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true
+          },
+          "winner_brand": {
+            "type": "string",
+            "nullable": true
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "app_url": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentSimulationRunList": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "page",
+          "per_page",
+          "total",
+          "data"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentSimulationRun"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentSimulationRunDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AgentSimulationRun"
+          },
+          {
+            "type": "object",
+            "required": [
+              "project_id",
+              "trace"
+            ],
+            "properties": {
+              "project_id": {
+                "type": "integer"
+              },
+              "trace": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AgentSimulationStep"
+                }
+              },
+              "request_id": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "AgentSimulationCreateRequest": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "goal_prompt"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "goal_prompt": {
+            "type": "string",
+            "description": "Task goal for the simulated agent to accomplish on the site (max 1000 characters)"
+          },
+          "target_url": {
+            "type": "string",
+            "description": "Public HTTP or HTTPS starting URL (defaults to the project website URL)"
+          },
+          "agent_profile": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "standard",
+              "frontier"
+            ],
+            "description": "Model tier and credit cost: fast (1), standard (5), frontier (20)"
+          },
+          "access_mode": {
+            "type": "string",
+            "enum": [
+              "browser",
+              "fetch"
+            ],
+            "description": "Execution mode: browser (isolated browser sandbox) or fetch (lightweight HTTP)"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "branded",
+              "non_branded"
+            ],
+            "description": "Branded or non-branded task framing"
+          }
+        }
+      },
+      "AgentSimulationRunCreated": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AgentSimulationRun"
+          },
+          {
+            "type": "object",
+            "required": [
+              "project_id"
+            ],
+            "properties": {
+              "project_id": {
+                "type": "integer"
+              },
+              "request_id": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
       "PaginatedEnvelope": {
         "type": "object",
         "description": "Envelope shared by the paginated listings; each listing adds its own data rows",
@@ -30121,7 +32397,8 @@
               "bing_ai_mode",
               "bing_ai_overview",
               "baidu_wenxin",
-              "walmart_sparky"
+              "walmart_sparky",
+              "mistral"
             ]
           },
           "executed_at": {
@@ -30514,7 +32791,8 @@
               "bing_ai_mode",
               "bing_ai_overview",
               "baidu_wenxin",
-              "walmart_sparky"
+              "walmart_sparky",
+              "mistral"
             ]
           },
           "title": {
@@ -30725,7 +33003,8 @@
                 "bing_ai_mode",
                 "bing_ai_overview",
                 "baidu_wenxin",
-                "walmart_sparky"
+                "walmart_sparky",
+                "mistral"
               ]
             }
           },
@@ -31175,7 +33454,8 @@
               "bing_ai_mode",
               "bing_ai_overview",
               "baidu_wenxin",
-              "walmart_sparky"
+              "walmart_sparky",
+              "mistral"
             ]
           },
           "fan_out_queries": {
@@ -31285,7 +33565,8 @@
                 "bing_ai_mode",
                 "bing_ai_overview",
                 "baidu_wenxin",
-                "walmart_sparky"
+                "walmart_sparky",
+                "mistral"
               ]
             }
           },
@@ -31339,6 +33620,9 @@
           "manually_edited_at",
           "created_at",
           "processed_at",
+          "archived_at",
+          "published_url",
+          "published_on",
           "result_version"
         ],
         "properties": {
@@ -31383,6 +33667,23 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "archived_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the task was archived; null unless it is"
+          },
+          "published_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Address of the page the text was published as, once someone says it; null until then"
+          },
+          "published_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Day that page was published"
           },
           "result_version": {
             "type": "string",
@@ -31572,7 +33873,8 @@
               "bing_ai_mode",
               "bing_ai_overview",
               "baidu_wenxin",
-              "walmart_sparky"
+              "walmart_sparky",
+              "mistral"
             ]
           },
           "analysis": {
@@ -38288,7 +40590,8 @@
                 "bing_ai_mode",
                 "bing_ai_overview",
                 "baidu_wenxin",
-                "walmart_sparky"
+                "walmart_sparky",
+                "mistral"
               ]
             }
           },
@@ -38445,7 +40748,8 @@
               "bing_ai_mode",
               "bing_ai_overview",
               "baidu_wenxin",
-              "walmart_sparky"
+              "walmart_sparky",
+              "mistral"
             ]
           },
           "country_code": {

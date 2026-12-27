@@ -208,6 +208,16 @@ pub enum Command {
         #[command(subcommand)]
         command: GeoAuditsCommand,
     },
+    /// Inspect 5-level Agent Readiness snapshots, run scans, list page checks, and check individual URLs.
+    AgentReadiness {
+        #[command(subcommand)]
+        command: AgentReadinessCommand,
+    },
+    /// Launch and inspect synthetic Agent Simulation runs (Scale plan or above).
+    AgentSimulations {
+        #[command(subcommand)]
+        command: AgentSimulationsCommand,
+    },
     /// Manage webhook subscriptions and sample payloads.
     Webhooks {
         #[command(subcommand)]
@@ -596,6 +606,8 @@ pub enum MetricsCommand {
     AiModelPositions(AiModelArgs),
     AiOverviewResults(AiModelArgs),
     DeclinedAnswers(AiModelArgs),
+    /// How many URLs each AI model cites per answer.
+    CitationsPerAnswer(AiModelArgs),
 }
 
 #[derive(Clone, Debug, Default, Args)]
@@ -1104,20 +1116,71 @@ pub enum IntelligenceTasksCommand {
         /// Keep only tasks in this status. Discarded tasks are never listed.
         #[arg(long)]
         status: Option<String>,
+        /// List the archived tasks instead.
+        #[arg(long)]
+        archived: bool,
     },
     Get {
         #[arg(value_parser = path_segment)]
         id: String,
     },
+    /// Have the AI write a task (--task-type), or save a document with your own
+    /// text (--markdown-file) or a copy of another task (--duplicate-of).
     Create(IntelligenceTaskCreateArgs),
+    /// Edit the generated text, rename the task, record where it was published, or archive it and bring it back.
     Update {
         #[arg(value_parser = path_segment)]
         id: String,
-        #[arg(long)]
-        edits: String,
+        /// JSON object of dotted result_data paths to replacement text.
+        #[arg(long, required_unless_present_any = ["title", "archived", "published_url", "published_on"])]
+        edits: Option<String>,
         /// result_version of the task as last read; a task regenerated since refuses the edit.
         #[arg(long)]
         result_version: Option<String>,
+        /// New name of the task.
+        #[arg(long)]
+        title: Option<String>,
+        /// true archives the task, false brings an archived one back.
+        #[arg(long)]
+        archived: Option<bool>,
+        /// Address of the published page to track citations for; empty string stops tracking.
+        #[arg(long)]
+        published_url: Option<String>,
+        /// Publication date (YYYY-MM-DD); defaults to today for a new URL.
+        #[arg(long)]
+        published_on: Option<String>,
+    },
+    /// Show the document of a task block by block, with ids and a revision, to edit it.
+    Document {
+        #[arg(value_parser = path_segment)]
+        id: String,
+        /// Number of a saved version to read instead of the current text.
+        #[arg(long)]
+        version_number: Option<u64>,
+        /// Also list the saved versions.
+        #[arg(long)]
+        versions: bool,
+    },
+    /// Edit the document of a task.
+    EditDocument(IntelligenceDocumentEditArgs),
+    /// Have the AI write a task again; uses one task of the monthly quota.
+    Regenerate {
+        #[arg(value_parser = path_segment)]
+        id: String,
+        /// New instructions for the task.
+        #[arg(long)]
+        instructions: Option<String>,
+        #[arg(long)]
+        existing_content: Option<String>,
+        #[arg(long)]
+        existing_content_url: Option<String>,
+    },
+    /// Delete a task for good, with its document and versions.
+    Delete {
+        #[arg(value_parser = path_segment)]
+        id: String,
+        #[arg(long)]
+        yes: bool,
     },
     Revert {
         #[arg(value_parser = path_segment)]
@@ -1153,9 +1216,49 @@ pub enum CmsCommand {
 }
 
 #[derive(Debug, Args)]
-pub struct IntelligenceTaskCreateArgs {
+pub struct IntelligenceDocumentEditArgs {
+    #[arg(value_parser = path_segment)]
+    pub id: String,
+    /// revision as last read; the edit is refused if what it changes has changed since.
     #[arg(long)]
-    pub task_type: String,
+    pub revision: Option<String>,
+    /// Markdown file with the whole new text, title included.
+    #[arg(long, conflicts_with = "changes_file")]
+    pub markdown_file: Option<String>,
+    /// JSON file with an array of block changes: op (replace, insert or delete), id, after and markdown.
+    #[arg(long)]
+    pub changes_file: Option<String>,
+    #[arg(long)]
+    pub seo_title: Option<String>,
+    #[arg(long)]
+    pub seo_description: Option<String>,
+    /// Number of the saved version to put back.
+    #[arg(long)]
+    pub restore_version: Option<u64>,
+    /// Name for the version this edit leaves, or for the one in --version-number.
+    #[arg(long)]
+    pub version_name: Option<String>,
+    #[arg(long)]
+    pub version_number: Option<u64>,
+}
+
+#[derive(Debug, Args)]
+pub struct IntelligenceTaskCreateArgs {
+    #[arg(long, required_unless_present_any = ["markdown_file", "duplicate_of"])]
+    pub task_type: Option<String>,
+    /// Markdown file with the text of the document, title included.
+    #[arg(long)]
+    pub markdown_file: Option<String>,
+    /// ID of the task to copy.
+    #[arg(long, conflicts_with = "markdown_file")]
+    pub duplicate_of: Option<String>,
+    /// With --markdown-file or --duplicate-of: name of the task (default: the first heading).
+    #[arg(long)]
+    pub title: Option<String>,
+    #[arg(long)]
+    pub seo_title: Option<String>,
+    #[arg(long)]
+    pub seo_description: Option<String>,
     #[arg(long)]
     pub prompt_id: Option<u64>,
     #[arg(long)]
@@ -1950,6 +2053,77 @@ pub enum GeoAuditIssuesCommand {
         id: u64,
         #[arg(long, action = clap::ArgAction::Set)]
         accepted: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AgentReadinessCommand {
+    /// Get the latest 5-level Agent Readiness snapshot for a project.
+    Get {
+        /// Include the full list of checks (default: true).
+        #[arg(long, action = clap::ArgAction::Set)]
+        include_checks: Option<bool>,
+        /// Filter checks to one readiness level (1 to 5).
+        #[arg(long)]
+        level: Option<u8>,
+        /// Filter checks by status: pass, warn, fail or info.
+        #[arg(long)]
+        status: Option<String>,
+    },
+    /// Queue an on-demand Agent Readiness scan for the project domain.
+    Scan,
+    /// List sampled and ad-hoc Agent Readiness page checks.
+    Pages {
+        /// Filter by source: home, cited, crawler, sitemap or manual.
+        #[arg(long)]
+        source: Option<String>,
+        /// Filter by status: queued, running, completed or failed.
+        #[arg(long)]
+        status: Option<String>,
+    },
+    /// Queue an ad-hoc Agent Readiness check for a single public URL.
+    CheckUrl {
+        #[arg(long)]
+        url: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AgentSimulationsCommand {
+    /// List synthetic Agent Simulation runs for a project.
+    List {
+        /// Filter by status: queued, running, completed, failed or canceled.
+        #[arg(long)]
+        status: Option<String>,
+        /// Filter by outcome: succeeded, blocked, failed, timeout, budget_exceeded or canceled.
+        #[arg(long)]
+        outcome: Option<String>,
+        /// Filter by model tier: fast, standard or frontier.
+        #[arg(long)]
+        agent_profile: Option<String>,
+    },
+    /// Get a single Agent Simulation run and its step-by-step trace.
+    Get {
+        /// Simulation run public ID.
+        id: String,
+    },
+    /// Launch a synthetic Agent Simulation run (spends monthly simulation credits).
+    Run {
+        /// Task goal for the simulated agent to accomplish.
+        #[arg(long)]
+        goal_prompt: String,
+        /// Starting public URL (defaults to the project website URL).
+        #[arg(long)]
+        target_url: Option<String>,
+        /// Model tier: fast (1 cr), standard (5 cr), or frontier (20 cr).
+        #[arg(long)]
+        agent_profile: Option<String>,
+        /// Execution mode: browser or fetch.
+        #[arg(long)]
+        access_mode: Option<String>,
+        /// Framing mode: branded or non_branded.
+        #[arg(long)]
+        mode: Option<String>,
     },
 }
 

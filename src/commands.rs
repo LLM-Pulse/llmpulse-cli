@@ -202,6 +202,10 @@ async fn run_api_command(client: &ApiClient, global: &GlobalArgs, command: Comma
         Command::Store { command } => run_store(client, global, command).await,
         Command::Reports { command } => run_reports(client, global, command).await,
         Command::GeoAudits { command } => run_geo_audits(client, global, command).await,
+        Command::AgentReadiness { command } => run_agent_readiness(client, global, command).await,
+        Command::AgentSimulations { command } => {
+            run_agent_simulations(client, global, command).await
+        }
         Command::Webhooks { command } => run_webhooks(client, global, command).await,
         Command::OnDemand { command } => run_on_demand(client, global, command).await,
         Command::Crawl { command } => run_crawl(client, global, command).await,
@@ -725,6 +729,16 @@ async fn run_metrics(
                 "/reports/ai_model_insights/declined_answers",
                 args,
                 true,
+            )
+            .await
+        }
+        MetricsCommand::CitationsPerAnswer(args) => {
+            ai_model_get(
+                client,
+                global,
+                "/reports/ai_model_insights/citations_per_answer",
+                args,
+                false,
             )
             .await
         }
@@ -1320,10 +1334,15 @@ async fn run_intelligence_tasks(
     command: IntelligenceTasksCommand,
 ) -> Result<()> {
     match command {
-        IntelligenceTasksCommand::List { task_type, status } => {
+        IntelligenceTasksCommand::List {
+            task_type,
+            status,
+            archived,
+        } => {
             let mut query = project_query(client)?;
             query.push_opt("task_type", task_type);
             query.push_opt("status", status);
+            query.push_opt("archived", archived.then_some("true"));
             list_get(client, global, "/intelligence_tasks", query).await
         }
         IntelligenceTasksCommand::Get { id } => {
@@ -1348,6 +1367,11 @@ async fn run_intelligence_tasks(
                 "existing_content_url": args.existing_content_url,
                 "product": args.product.as_deref().map(product_object).transpose()?,
                 "prompt_ids": (!args.prompt_ids.is_empty()).then_some(args.prompt_ids),
+                "markdown": args.markdown_file.as_deref().map(|path| text_file(path, "--markdown-file")).transpose()?,
+                "duplicate_of": args.duplicate_of,
+                "title": args.title,
+                "seo_title": args.seo_title,
+                "seo_description": args.seo_description,
             }));
             print_response(
                 client.post("/intelligence_tasks", body).await?,
@@ -1359,15 +1383,90 @@ async fn run_intelligence_tasks(
             id,
             edits,
             result_version,
+            title,
+            archived,
+            published_url,
+            published_on,
         } => {
             let body = compact_object(json!({
                 "project_id": client.project_id()?,
-                "edits": edits_object(&edits)?,
+                "edits": edits.as_deref().map(edits_object).transpose()?,
                 "result_version": result_version,
+                "title": title,
+                "archived": archived,
+                "published_url": published_url,
+                "published_on": published_on,
             }));
             print_response(
                 client
                     .patch(&format!("/intelligence_tasks/{id}"), body)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        IntelligenceTasksCommand::Document {
+            id,
+            version_number,
+            versions,
+        } => {
+            let mut query = project_query(client)?;
+            query.push_opt("version", version_number);
+            query.push_opt("versions", versions.then_some("true"));
+            print_response(
+                client
+                    .get(&format!("/intelligence_tasks/{id}/document"), &query)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        IntelligenceTasksCommand::EditDocument(args) => {
+            let body = compact_object(json!({
+                "project_id": client.project_id()?,
+                "revision": args.revision,
+                "markdown": args.markdown_file.as_deref().map(|path| text_file(path, "--markdown-file")).transpose()?,
+                "changes": args.changes_file.as_deref().map(|path| json_file(path, "--changes-file")).transpose()?,
+                "seo_title": args.seo_title,
+                "seo_description": args.seo_description,
+                "restore_version": args.restore_version,
+                "version_name": args.version_name,
+                "version": args.version_number,
+            }));
+            print_response(
+                client
+                    .patch(&format!("/intelligence_tasks/{}/document", args.id), body)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        IntelligenceTasksCommand::Regenerate {
+            id,
+            instructions,
+            existing_content,
+            existing_content_url,
+        } => {
+            let body = compact_object(json!({
+                "project_id": client.project_id()?,
+                "user_instructions": instructions,
+                "existing_content": existing_content,
+                "existing_content_url": existing_content_url,
+            }));
+            print_response(
+                client
+                    .post(&format!("/intelligence_tasks/{id}/regenerate"), body)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        IntelligenceTasksCommand::Delete { id, yes } => {
+            confirm_delete(&format!("GEO Writer task {id}"), yes)?;
+            let query = project_query(client)?;
+            print_response(
+                client
+                    .delete(&format!("/intelligence_tasks/{id}"), &query)
                     .await?,
                 global.output,
                 false,
@@ -2606,6 +2705,106 @@ async fn run_geo_audits(
     }
 }
 
+async fn run_agent_readiness(
+    client: &ApiClient,
+    global: &GlobalArgs,
+    command: AgentReadinessCommand,
+) -> Result<()> {
+    match command {
+        AgentReadinessCommand::Get {
+            include_checks,
+            level,
+            status,
+        } => {
+            let mut query = project_query(client)?;
+            query.push_opt("include_checks", include_checks);
+            query.push_opt("level", level);
+            query.push_opt("status", status);
+            print_response(
+                client.get("/agent_readiness", &query).await?,
+                global.output,
+                false,
+            )
+        }
+        AgentReadinessCommand::Scan => {
+            let body = json!({ "project_id": client.project_id()? });
+            print_response(
+                client.post("/agent_readiness/scan", body).await?,
+                global.output,
+                false,
+            )
+        }
+        AgentReadinessCommand::Pages { source, status } => {
+            let mut query = project_query(client)?;
+            query.push_opt("source", source);
+            query.push_opt("status", status);
+            list_get(client, global, "/agent_readiness/pages", query).await
+        }
+        AgentReadinessCommand::CheckUrl { url } => {
+            let body = json!({
+                "project_id": client.project_id()?,
+                "url": url,
+            });
+            print_response(
+                client.post("/agent_readiness/check_url", body).await?,
+                global.output,
+                false,
+            )
+        }
+    }
+}
+
+async fn run_agent_simulations(
+    client: &ApiClient,
+    global: &GlobalArgs,
+    command: AgentSimulationsCommand,
+) -> Result<()> {
+    match command {
+        AgentSimulationsCommand::List {
+            status,
+            outcome,
+            agent_profile,
+        } => {
+            let mut query = project_query(client)?;
+            query.push_opt("status", status);
+            query.push_opt("outcome", outcome);
+            query.push_opt("agent_profile", agent_profile);
+            list_get(client, global, "/agent_simulations", query).await
+        }
+        AgentSimulationsCommand::Get { id } => {
+            let query = project_query(client)?;
+            print_response(
+                client
+                    .get(&format!("/agent_simulations/{id}"), &query)
+                    .await?,
+                global.output,
+                false,
+            )
+        }
+        AgentSimulationsCommand::Run {
+            goal_prompt,
+            target_url,
+            agent_profile,
+            access_mode,
+            mode,
+        } => {
+            let body = compact_object(json!({
+                "project_id": client.project_id()?,
+                "goal_prompt": goal_prompt,
+                "target_url": target_url,
+                "agent_profile": agent_profile,
+                "access_mode": access_mode,
+                "mode": mode,
+            }));
+            print_response(
+                client.post("/agent_simulations", body).await?,
+                global.output,
+                false,
+            )
+        }
+    }
+}
+
 fn edits_object(raw: &str) -> Result<Value> {
     let edits: Value = serde_json::from_str(raw)
         .map_err(|error| CliError::Usage(format!("--edits must be a JSON object: {error}")))?;
@@ -2624,10 +2823,13 @@ fn product_object(raw: &str) -> Result<Value> {
     Ok(product)
 }
 
+fn text_file(path: &str, flag: &str) -> Result<String> {
+    fs::read_to_string(path)
+        .map_err(|error| CliError::Usage(format!("{flag}: cannot read {path}: {error}")))
+}
+
 fn json_file(path: &str, flag: &str) -> Result<Value> {
-    let raw = fs::read_to_string(path)
-        .map_err(|error| CliError::Usage(format!("{flag}: cannot read {path}: {error}")))?;
-    serde_json::from_str(&raw)
+    serde_json::from_str(&text_file(path, flag)?)
         .map_err(|error| CliError::Usage(format!("{flag} must contain JSON: {error}")))
 }
 
