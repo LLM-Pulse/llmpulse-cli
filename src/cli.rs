@@ -203,7 +203,7 @@ pub enum Command {
         #[command(subcommand)]
         command: ReportsCommand,
     },
-    /// Create, schedule, run, and inspect GEO audits, their runs, findings, issues, and alerts.
+    /// Create, run, and inspect GEO audits, their runs, findings, issues, and alerts.
     GeoAudits {
         #[command(subcommand)]
         command: GeoAuditsCommand,
@@ -213,7 +213,7 @@ pub enum Command {
         #[command(subcommand)]
         command: AgentReadinessCommand,
     },
-    /// Launch and inspect synthetic Agent Simulation runs (Scale plan or above).
+    /// Launch and inspect synthetic Agent Simulation runs (Scale+ plan or above).
     AgentSimulations {
         #[command(subcommand)]
         command: AgentSimulationsCommand,
@@ -1941,7 +1941,7 @@ pub enum GeoAuditsCommand {
         #[arg(value_parser = path_segment)]
         id: String,
     },
-    /// Create one audit per audit type for a domain or URL and start its first run.
+    /// Create one audit per audit type (content_readiness, discoverability) for a page URL and start its first run.
     Create(GeoAuditCreateArgs),
     /// Change an audit's cadence, schedule, email alerts, or status.
     Update(GeoAuditUpdateArgs),
@@ -1980,13 +1980,13 @@ pub enum GeoAuditsCommand {
 
 #[derive(Debug, Args)]
 pub struct GeoAuditCreateArgs {
-    /// The domain (site-wide types) or page URL to audit.
+    /// The page URL to audit.
     #[arg(long)]
     pub target: String,
     /// Comma-separated audit types; each becomes its own audit.
     #[arg(long, required = true, value_delimiter = ',')]
     pub audit_types: Vec<String>,
-    /// once (default), weekly or monthly.
+    /// once (default); weekly and monthly are refused.
     #[arg(long)]
     pub cadence: Option<String>,
 }
@@ -1995,7 +1995,7 @@ pub struct GeoAuditCreateArgs {
 pub struct GeoAuditUpdateArgs {
     #[arg(value_parser = path_segment)]
     pub id: String,
-    /// once, weekly or monthly.
+    /// once; weekly and monthly are refused.
     #[arg(long)]
     pub cadence: Option<String>,
     /// Weekly: 0 (Sunday) to 6. Monthly: 1 to 28.

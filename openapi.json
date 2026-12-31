@@ -3,7 +3,7 @@
   "info": {
     "title": "LLM Pulse API",
     "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access, fact_check_plan, on_demand_access, site_crawler_access, agent_readiness_access or agent_simulation_access), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.133.0",
+    "version": "1.134.1",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -120,11 +120,11 @@
     },
     {
       "name": "Technical GEO Reports",
-      "description": "Run the technical GEO analysis bundle, then list, poll and retrieve each completed report."
+      "description": "Run the three-report technical GEO bundle (content readiness, discoverability and llms.txt), then list, poll, retrieve and edit llms.txt reports. Historical reports of retired types remain readable."
     },
     {
       "name": "GEO Audits",
-      "description": "Audits re-run one technical GEO check type on a domain or URL, once or weekly/monthly. Each run is kept: compare runs check by check, follow issues across runs (new, fixed, regressed), accept known issues and read the alerts scheduled runs raised."
+      "description": "Run one-off Content Readiness and Discoverability audits on a page URL, and read historical audits, runs, findings, issues and alerts. Site-wide readiness, robots.txt, crawlability and schema now live under /agent_readiness."
     },
     {
       "name": "Annotations",
@@ -1854,7 +1854,7 @@
         "x-llms-description": "Newly published pages from the project's competitors over the last 90 days, with project AI citation counts, KPIs, and per-competitor monitoring status.",
         "operationId": "listCompetitorContent",
         "x-mcp-tool": "list_competitor_content",
-        "description": "Lists newly published pages detected on tracked competitor domains, newest first, along with whether this project's AI answers already cite each page (`cited`, `citations_count`), summary KPIs, and monitoring status per competitor. History is retained for 90 days. Available on all plans (MCP via OAuth works on every plan; REST API keys require Scale or above, or a grant), on white-label portals, and requires GEO Audits read permission for team members. When two tracked competitors share the same canonical site, unfiltered pages attribute to the first competitor alphabetically (pass `competitor_id` to filter to a specific competitor).",
+        "description": "Lists newly published pages detected on tracked competitor domains, newest first, along with whether this project's AI answers already cite each page (`cited`, `citations_count`), summary KPIs, and monitoring status per competitor. History is retained for 90 days. Available on all plans (MCP via OAuth works on every plan; REST API keys require Scale or above, or a grant), on white-label portals, and requires Agent Readiness read permission for team members. When two tracked competitors share the same canonical site, unfiltered pages attribute to the first competitor alphabetically (pass `competitor_id` to filter to a specific competitor).",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -2169,7 +2169,7 @@
                 "mistral"
               ]
             },
-            "description": "Keep only the prompts with at least one execution on this AI model, of any outcome and date (the prompts /dimensions/prompt_executions lists for the same model). Prompts have no model of their own, so a prompt with no execution on this model yet (a newly enabled model, or a locale the model does not cover) is left out. An unknown value, or a model the API key's user has not enabled, returns 422 ERR_INVALID_PARAM. from and to still filter prompt creation."
+            "description": "Keep only the prompts with at least one execution on this AI model, of any outcome and date (the prompts /dimensions/prompt_executions lists for the same model). Prompts have no model of their own, so a prompt with no execution on this model yet (a newly enabled model, or a locale the model does not cover) is left out. An unknown value, or a model the API key's user has not enabled or that is switched off in the project, returns 422 ERR_INVALID_PARAM. from and to still filter prompt creation."
           },
           {
             "$ref": "#/components/parameters/CollectionId"
@@ -5666,7 +5666,7 @@
                 "baidu_wenxin"
               ]
             },
-            "description": "Restrict the comparison to one AI model of AI Model Insights, whether or not that model is enabled for the API key's user. Any other value returns 422 ERR_INVALID_PARAM (invalid model)."
+            "description": "Restrict the comparison to one AI model of AI Model Insights, whether or not that model is enabled for the API key's user (one switched off in the project returns no data). Any other value returns 422 ERR_INVALID_PARAM (invalid model)."
           },
           {
             "name": "brand1",
@@ -5794,7 +5794,7 @@
                 "gemini"
               ]
             },
-            "description": "The model whose declines to read, whether or not it is enabled for the API key's user. Default: gemini. Any other model returns 422 ERR_INVALID_PARAM (invalid model)."
+            "description": "The model whose declines to read, whether or not it is enabled for the API key's user (one switched off in the project returns no data). Default: gemini. Any other model returns 422 ERR_INVALID_PARAM (invalid model)."
           },
           {
             "$ref": "#/components/parameters/CollectionId"
@@ -5918,8 +5918,8 @@
           "AI & Agent Traffic"
         ],
         "summary": "AI bot crawler traffic (Scale plan or above)",
-        "x-llms-description": "AI bot and search crawler traffic by bot/company over time (Scale plan or above; Self-Serve: Googlebot + OAI-SearchBot, 14 days; Enterprise: all 47 bots, 180 days).",
-        "description": "Aggregated AI bot and search crawler traffic hitting the project's origin server (Googlebot, OAI-SearchBot, GPTBot, PerplexityBot, ClaudeBot, Google-Extended, etc.). Sourced from Cloudflare, Bunny CDN, log drains, S3/CloudFront, EU R2 Dropzone, or log uploads. Requires the Scale plan or above; lower tiers receive ERR_PLAN_REQUIRED. Self-Serve plans (Scale through Partner++) return Googlebot and OAI-SearchBot over the last 14 days, while Enterprise unlocks all 47 bots and up to 180 days. A range below 1, or a window whose from is later than its to, returns ERR_INVALID_PARAM.",
+        "x-llms-description": "AI bot and search crawler traffic by bot/company over time (Scale plan or above; Scale: Googlebot + OAI-SearchBot, 14 days; Scale+ through Partner++: + ChatGPT-User, PerplexityBot, Claude-SearchBot, 30 days; Enterprise: all 47 bots, 180 days).",
+        "description": "Aggregated AI bot and search crawler traffic hitting the project's origin server (Googlebot, OAI-SearchBot, GPTBot, PerplexityBot, ClaudeBot, Google-Extended, etc.). Sourced from Cloudflare, Bunny CDN, log drains, S3/CloudFront, EU R2 Dropzone, or log uploads. Requires the Scale plan or above; lower tiers receive ERR_PLAN_REQUIRED. Scale returns Googlebot and OAI-SearchBot over the last 14 days; Scale+ through Partner++ unlock 30 days plus ChatGPT-User, PerplexityBot and Claude-SearchBot; Enterprise unlocks all 47 bots and up to 180 days. A range below 1, or a window whose from is later than its to, returns ERR_INVALID_PARAM.",
         "operationId": "getAgentTraffic",
         "x-mcp-tool": "get_agent_traffic",
         "x-plan": "scale",
@@ -6220,7 +6220,7 @@
         ],
         "summary": "Per-URL AI bot & crawler traffic (Scale plan or above)",
         "x-llms-description": "Paginated per-URL AI bot and search crawler traffic (requests, 2xx/3xx/4xx/5xx status codes, bytes, TTFB, bots, and URL segments), aggregated or by day (Scale plan or above).",
-        "description": "Paginated per-URL AI bot and search crawler traffic hitting the project's origin server. Returns requests, HTTP status breakdown (2xx/3xx/4xx/5xx and errors), bytes, average TTFB, verified request count, active-page flag, per-bot counts, and matched URL segment. Filter by bot, company, host, path, HTTP status class, URL segmentation dimension/segment, verified crawlers, or active pages; view aggregated (per host+path) or by_day (per day+host+path). Supports output=flat and output=csv. Requires the Scale plan or above (Self-Serve: Googlebot and OAI-SearchBot over the last 14 days; Enterprise: all 47 bots over up to 180 days). Projects with no connected or imported agent traffic source receive ERR_AGENT_TRAFFIC_NOT_CONNECTED (404).",
+        "description": "Paginated per-URL AI bot and search crawler traffic hitting the project's origin server. Returns requests, HTTP status breakdown (2xx/3xx/4xx/5xx and errors), bytes, average TTFB, verified request count, active-page flag, per-bot counts, and matched URL segment. Filter by bot, company, host, path, HTTP status class, URL segmentation dimension/segment, verified crawlers, or active pages; view aggregated (per host+path) or by_day (per day+host+path). Supports output=flat and output=csv. Requires the Scale plan or above (Scale: Googlebot and OAI-SearchBot over the last 14 days; Scale+ through Partner++: 30 days plus ChatGPT-User, PerplexityBot and Claude-SearchBot; Enterprise: all 47 bots over up to 180 days). Projects with no connected or imported agent traffic source receive ERR_AGENT_TRAFFIC_NOT_CONNECTED (404).",
         "operationId": "listAgentTrafficUrls",
         "x-mcp-tool": "get_agent_traffic_urls",
         "x-plan": "scale",
@@ -6722,7 +6722,7 @@
         ],
         "summary": "Create an Agent Analytics bulk export (Scale plan or above)",
         "x-llms-description": "Create an Agent Analytics bulk export (csv.gz, csv, or Enterprise parquet) with a presigned download URL (Scale plan or above).",
-        "description": "Creates an Agent Analytics bulk export in EU R2 storage (csv.gz, csv, or Enterprise-only parquet) across 6 datasets (per_url, bots_summary, segments_breakdown, crawl_x_logs, diagnostics_waste, referrals_ratio). Self-Serve accounts export up to 14 days and Googlebot + OAI-SearchBot in csv.gz/csv; Enterprise unlocks all 47 bots, 180 days, parquet, and crawl_x_logs. Requires a read_write API key and the Scale plan or above.",
+        "description": "Creates an Agent Analytics bulk export in EU R2 storage (csv.gz, csv, or Enterprise-only parquet) across 6 datasets (per_url, bots_summary, segments_breakdown, crawl_x_logs, diagnostics_waste, referrals_ratio). Scale exports up to 14 days and Googlebot + OAI-SearchBot in csv.gz/csv; Scale+ through Partner++ export up to 30 days plus ChatGPT-User, PerplexityBot and Claude-SearchBot; Enterprise unlocks all 47 bots, 180 days, parquet, and crawl_x_logs. Requires a read_write API key and the Scale plan or above.",
         "operationId": "createAgentTrafficExport",
         "x-mcp-tool": "create_agent_traffic_export",
         "x-plan": "scale",
@@ -6849,7 +6849,7 @@
         ],
         "summary": "Create a Shared URL Segmentation (Scale plan or above)",
         "x-llms-description": "Create a Shared URL Segmentation dimension from structured rules or Segment Language DSL (Scale plan or above).",
-        "description": "Creates a Shared URL Segmentation dimension for a project from either structured rules or Segment Language DSL (dsl_source). Self-Serve plans (Scale through Partner++) support 1 dimension with up to 20 rules; Enterprise supports up to 10 dimensions with 50 rules each. Exceeding the dimension cap returns 422 ERR_LIMIT_REACHED. Requires a read_write API key, the Scale plan or above, and Project Settings update permission for team members.",
+        "description": "Creates a Shared URL Segmentation dimension for a project from either structured rules or Segment Language DSL (dsl_source). Scale supports 1 dimension with up to 20 rules; Scale+ through Partner++ support up to 3 dimensions with 30 rules each; Enterprise supports up to 10 dimensions with 50 rules each. Exceeding the dimension cap returns 422 ERR_LIMIT_REACHED. Requires a read_write API key, the Scale plan or above, and Project Settings update permission for team members.",
         "operationId": "createUrlSegmentation",
         "x-mcp-tool": "create_url_segmentation",
         "x-plan": "scale",
@@ -7940,7 +7940,7 @@
         "operationId": "listRedditCitations",
         "x-mcp-tool": "list_reddit_citations",
         "x-plan": "growth",
-        "description": "Which Reddit content AI answers cite for your tracked prompts. view=subreddits (default) returns one row per subreddit with its citation count, unique authors and positive/negative sentiment split; view=authors returns one row per author; view=threads returns the individual cited threads with upvotes, comments, average position and dominant sentiment. view=breakdowns returns the figures behind Reddit Intelligence > Sentiment and breakdowns: citations is the number of Reddit citations after the filters, and each row is one slice, with breakdown (sentiment, model or country), key, count and pct, the share within its breakdown as the page charts it. Sentiment is that of the AI answer that cited Reddit, with all five labels (very_positive to very_negative) listed, zero included; order and direction do not apply. Requires the Growth plan or above.",
+        "description": "Which Reddit content AI answers cite for your tracked prompts. view=subreddits (default) returns one row per subreddit with its citation count, unique authors and positive/negative sentiment split; view=authors returns one row per author; view=threads returns the individual cited threads with upvotes, comments, average position and dominant sentiment. view=breakdowns returns the figures behind the breakdown charts of Social & Communities > Reddit > Overview: citations is the number of Reddit citations after the filters, and each row is one slice, with breakdown (sentiment, model or country), key, count and pct, the share within its breakdown as the page charts it. Sentiment is that of the AI answer that cited Reddit, with all five labels (very_positive to very_negative) listed, zero included; order and direction do not apply. Requires the Growth plan or above.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -10970,7 +10970,7 @@
         "operationId": "getCustomReport",
         "x-mcp-tool": "get_custom_report",
         "x-plan": "scale",
-        "description": "The configuration of one custom report (date range, filters, schedule, layout) and the data of every widget computed for today, the same numbers the report page, its shared link and its PDF show. Each widget carries its `kind` and a `data` object shaped by it: `series` for `timeseries`, `slices` for `donut`, `bars` for `bar`, `values` and `changes` for `kpi_grid`, `rows` for `table`. A widget whose data source is not connected has `available: false` and `data: null`. Nothing is saved or sent. Requires the Scale plan or above.",
+        "description": "The configuration of one custom report (date range, filters, schedule, layout) and the data of every widget computed for today, the same numbers the report page, its shared link and its PDF show. Each widget carries its `kind` and a `data` object shaped by it: `series` for `timeseries`, `slices` for `donut`, `bars` for `bar`, `values` and `changes` for `kpi_grid`, `rows` for `table`. A widget whose data source is not connected has `available: false` and `data: null`. Nothing is saved or sent. Requires the Scale plan or above and, for team members, read access to every section of the report.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -11016,7 +11016,7 @@
         "x-mcp-tool": "send_custom_report",
         "x-plan": "scale",
         "x-write": true,
-        "description": "Queues the report's PDF for its recipients, like the Send now button on the report page: the report must be published and have at least one recipient (ERR_INVALID_PARAM otherwise), and each report can be sent once every 10 minutes (429 ERR_RATE_LIMITED with Retry-After). Not available from a white-label portal or for a report made inside one (ERR_INTEGRATION_UNAVAILABLE). Requires the Scale plan or above, a `read_write` scope API key and, for team members, update permission on Custom Reports.",
+        "description": "Queues the report's PDF for its recipients, like the Send now button on the report page: the report must be published and have at least one recipient (ERR_INVALID_PARAM otherwise), and each report can be sent once every 10 minutes (429 ERR_RATE_LIMITED with Retry-After). Not available from a white-label portal or for a report made inside one (ERR_INTEGRATION_UNAVAILABLE). Requires the Scale plan or above, a `read_write` scope API key and, for team members, update permission on Custom Reports, create permission on Exports and read access to every section of the report.",
         "parameters": [
           {
             "name": "id",
@@ -12067,7 +12067,7 @@
         "x-llms-description": "List technical GEO reports of one type for a project, newest first, with status and score.",
         "operationId": "listTechnicalGeoReports",
         "x-mcp-tool": "list_technical_geo_reports",
-        "description": "Lists reports of one technical GEO type for a project, newest first. Use agent_readiness for the AI/Agent Readiness report.",
+        "description": "Lists reports of one technical GEO type for a project, newest first. agent_readiness, robots_txt, crawlability, schema and site_structure list past reports only: for current site checks use GET /agent_readiness.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -12135,11 +12135,11 @@
           "Technical GEO Reports"
         ],
         "summary": "Run technical GEO analysis",
-        "x-llms-description": "Run the full seven-report technical GEO analysis bundle for a URL + country. The bundle starts only when seven daily units remain; each successfully created report uses one unit, and reports that are not created use none. Optional output_language_code (ISO 639-1, or auto to keep the language of the website) sets the language of the llms.txt files.",
+        "x-llms-description": "Run the three-report technical GEO analysis bundle (content_readiness, discoverability, llms_txt) for a URL + country. The bundle starts only when three daily units remain; each successfully created report uses one unit, and reports that are not created use none. Optional output_language_code (ISO 639-1, or auto to keep the language of the website) sets the language of the llms.txt files.",
         "operationId": "createTechnicalGeoReports",
         "x-mcp-tool": "create_technical_geo_report",
         "x-write": true,
-        "description": "Launches the full seven-report technical GEO analysis bundle for a URL + country. The bundle starts only when at least seven daily units remain. Each successfully created report uses one unit; a report that is not created uses none. Daily allocations vary by account. Each report runs in a background job. Requires a `read_write` scope API key.",
+        "description": "Launches the three-report technical GEO analysis bundle (content_readiness, discoverability and llms_txt) for a URL + country. For site-wide readiness, robots.txt, crawlability and schema checks, use the /agent_readiness endpoints instead. The bundle starts only when at least three daily units remain. Each successfully created report uses one unit; a report that is not created uses none. Daily allocations vary by account. Each report runs in a background job. Requires a `read_write` scope API key.",
         "requestBody": {
           "required": true,
           "content": {
@@ -12263,7 +12263,7 @@
         "operationId": "updateTechnicalGeoReportContent",
         "x-mcp-tool": "update_technical_geo_report_content",
         "x-write": true,
-        "description": "Replaces the llms.txt and llms-full.txt files of a completed llms_txt report in place, without generating them again. `edits` maps llms_txt and/or llms_full_txt to the full replacement text. `content_version` must equal result_data.content_version of the report as last read; when the report changed since, the edit is refused as stale and the message names the current version. A missing or stale content_version, a blank file, a file over 200,000 characters, a value that is not text, an unknown file key, an empty `edits` object, a report that has not completed or a report_type other than llms_txt is rejected with ERR_INVALID_PARAM and nothing is written. Files are stored with Unix line endings and one trailing newline. A file identical to the stored one is ignored, and the response lists the files that actually changed. The first edit keeps the generated files in original_llms_txt_content and original_llms_full_txt_content so POST /technical_geo_reports/{id}/revert_content can restore them; running the report again creates a new report without these edits. Requires a `read_write` scope API key and, for team members, create permission on GEO Audits.",
+        "description": "Replaces the llms.txt and llms-full.txt files of a completed llms_txt report in place, without generating them again. `edits` maps llms_txt and/or llms_full_txt to the full replacement text. `content_version` must equal result_data.content_version of the report as last read; when the report changed since, the edit is refused as stale and the message names the current version. A missing or stale content_version, a blank file, a file over 200,000 characters, a value that is not text, an unknown file key, an empty `edits` object, a report that has not completed or a report_type other than llms_txt is rejected with ERR_INVALID_PARAM and nothing is written. Files are stored with Unix line endings and one trailing newline. A file identical to the stored one is ignored, and the response lists the files that actually changed. The first edit keeps the generated files in original_llms_txt_content and original_llms_full_txt_content so POST /technical_geo_reports/{id}/revert_content can restore them; running the report again creates a new report without these edits. Requires a `read_write` scope API key and, for team members, create permission on Agent Readiness.",
         "parameters": [
           {
             "name": "id",
@@ -12318,7 +12318,7 @@
         "operationId": "revertTechnicalGeoReportContent",
         "x-mcp-tool": "revert_technical_geo_report_content",
         "x-write": true,
-        "description": "Discards every manual edit on the llms_txt report and restores the llms.txt and llms-full.txt files exactly as they were generated. Returns ERR_INVALID_PARAM when the report has no manual edits or report_type is not llms_txt. Requires a `read_write` scope API key and, for team members, create permission on GEO Audits.",
+        "description": "Discards every manual edit on the llms_txt report and restores the llms.txt and llms-full.txt files exactly as they were generated. Returns ERR_INVALID_PARAM when the report has no manual edits or report_type is not llms_txt. Requires a `read_write` scope API key and, for team members, create permission on Agent Readiness.",
         "parameters": [
           {
             "name": "id",
@@ -12369,10 +12369,10 @@
           "GEO Audits"
         ],
         "summary": "List GEO audits",
-        "x-llms-description": "List a project's GEO audits (one technical GEO check type on one domain or URL, run once or weekly/monthly) with their latest run score, open issues and next run.",
+        "x-llms-description": "List a project's GEO audits (active content_readiness and discoverability audits plus historical audits of retired types) with their latest run score, open issues and next run.",
         "operationId": "listGeoAudits",
         "x-mcp-tool": "list_geo_audits",
-        "description": "Lists the project's audits, most recently updated first. Archived audits are left out unless status=archived.",
+        "description": "Lists the project's audits, most recently updated first, including historical audits of retired types (agent_readiness, robots_txt, crawlability, schema, site_structure). Archived audits are left out unless status=archived.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -12442,11 +12442,11 @@
           "GEO Audits"
         ],
         "summary": "Create GEO audits",
-        "x-llms-description": "Create one GEO audit per audit type for a domain or URL, once or weekly/monthly; each starts its first run at once.",
+        "x-llms-description": "Create one-off GEO audits for a page URL (content_readiness or discoverability); each starts its first run at once.",
         "operationId": "createGeoAudits",
         "x-mcp-tool": "create_geo_audit",
         "x-write": true,
-        "description": "Creates one audit per entry of audit_types and starts the first run of each (it counts against the manual run limits: 6 per audit per hour, 200 per account per day). cadence weekly or monthly is accepted only for types whose checks are tracked run to run, and counts against the plan limit of active recurring audits (ERR_LIMIT_REACHED). Creating an audit that was archived restores it with its history. Requires a `read_write` scope API key.",
+        "description": "Creates one audit per entry of audit_types (content_readiness or discoverability) and starts the first run of each (counts against the manual run limits: 6 per audit per hour, 200 per account per day). Retired types (agent_readiness, robots_txt, crawlability, schema, site_structure) are rejected with 422 ERR_INVALID_PARAM; use /agent_readiness endpoints instead. Creating an audit that was archived restores it with its history. Requires a `read_write` scope API key.",
         "requestBody": {
           "required": true,
           "content": {
@@ -12521,11 +12521,11 @@
           "GEO Audits"
         ],
         "summary": "Update a GEO audit",
-        "x-llms-description": "Change a GEO audit's cadence, schedule day and hour, email alerts, or status (pause, resume or archive).",
+        "x-llms-description": "Update a GEO audit's email alerts, status (pause or archive), or schedule (retired and one-off types refuse recurring schedules and resuming).",
         "operationId": "updateGeoAudit",
         "x-mcp-tool": "update_geo_audit",
         "x-write": true,
-        "description": "Updates the schedule, the email alerts or the status. Making an audit recurring or resuming it counts against the plan limit of active recurring audits (ERR_LIMIT_REACHED). Requires a `read_write` scope API key and, for team members, update permission on GEO Audits.",
+        "description": "Updates email alerts, status, or schedule on an audit. Retired audit types can only be paused, archived, or have email alerts toggled (rescheduling or resuming returns `422 ERR_INVALID_PARAM`). Current creatable audit types are one-off. Requires a `read_write` scope API key and, for team members, update permission on Agent Readiness (archiving also requires delete permission).",
         "parameters": [
           {
             "name": "id",
@@ -12578,7 +12578,7 @@
         "operationId": "deleteGeoAudit",
         "x-mcp-tool": "delete_geo_audit",
         "x-write": true,
-        "description": "Archives the audit. Requires a `read_write` scope API key and, for team members, delete permission on GEO Audits.",
+        "description": "Archives the audit. Requires a `read_write` scope API key and, for team members, delete permission on Agent Readiness.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -12722,11 +12722,11 @@
           "GEO Audits"
         ],
         "summary": "Run a GEO audit now",
-        "x-llms-description": "Start a manual run of a GEO audit (6 per audit per hour, 200 per account per day) and poll it until it finishes.",
+        "x-llms-description": "Start a manual run of an active GEO audit (content_readiness or discoverability; 6 per audit per hour, 200 per account per day) and poll it until it finishes.",
         "operationId": "runGeoAudit",
         "x-mcp-tool": "run_geo_audit",
         "x-write": true,
-        "description": "Starts a run and returns it with status queued; poll GET /geo_audits/{geo_audit_id}/runs/{sequence} until status is completed, failed or unreachable. Limited to 6 manual runs per audit per rolling hour and 200 per account per day (ERR_LIMIT_REACHED); scheduled runs do not count. Requires a `read_write` scope API key.",
+        "description": "Starts a run of an active audit (content_readiness or discoverability) and returns it with status queued; poll GET /geo_audits/{geo_audit_id}/runs/{sequence} until status is completed, failed or unreachable. Retired audit types (agent_readiness, robots_txt, crawlability, schema, site_structure) return 422 ERR_INVALID_PARAM; use POST /agent_readiness/scan or POST /agent_readiness/check_url instead. Limited to 6 manual runs per audit per rolling hour and 200 per account per day (ERR_LIMIT_REACHED). Requires a `read_write` scope API key.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -12941,7 +12941,7 @@
         "operationId": "updateGeoAuditIssue",
         "x-mcp-tool": "update_geo_audit_issue",
         "x-write": true,
-        "description": "Requires a `read_write` scope API key and, for team members, update permission on GEO Audits.",
+        "description": "Requires a `read_write` scope API key and, for team members, update permission on Agent Readiness.",
         "parameters": [
           {
             "name": "geo_audit_id",
@@ -13116,7 +13116,7 @@
         "x-mcp-tool": "run_agent_readiness",
         "x-plan": "agent_readiness_access",
         "x-write": true,
-        "description": "Queues a new Agent Readiness scan for the project domain, returning the queued scan immediately (or the existing in-flight scan when one is already running). Subject to a 15-minute cooldown and 6 manual scans per hour per project. Requires a `read_write` scope API key.",
+        "description": "Queues a new Agent Readiness scan for the project domain, returning the queued scan immediately (or the existing in-flight scan when one is already running). Subject to a 15-minute cooldown, 6 manual scans per hour per project and 50 per day per account. Requires a `read_write` scope API key.",
         "requestBody": {
           "required": true,
           "content": {
@@ -13235,7 +13235,7 @@
         "x-mcp-tool": "check_url_readiness",
         "x-plan": "agent_readiness_access",
         "x-write": true,
-        "description": "Queues an ad-hoc Agent Readiness check for a single public HTTP or HTTPS URL in the project. Private, loopback and non-HTTP URLs are refused with 422 ERR_INVALID_PARAM. Requires a `read_write` scope API key.",
+        "description": "Queues an ad-hoc Agent Readiness check for a single public HTTP or HTTPS URL in the project. Private, loopback and non-HTTP URLs are refused with 422 ERR_INVALID_PARAM. Up to 20 checks per project per hour and 100 per account per day (429 ERR_RATE_LIMITED). Requires a `read_write` scope API key.",
         "requestBody": {
           "required": true,
           "content": {
@@ -13276,7 +13276,7 @@
         "operationId": "listAgentSimulations",
         "x-mcp-tool": "list_agent_simulations",
         "x-plan": "agent_simulation_access",
-        "description": "Lists synthetic Agent Simulation runs for a project, newest first. Requires Scale plan or above.",
+        "description": "Lists synthetic Agent Simulation runs for a project, newest first. Requires Scale+ plan or above.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -13364,7 +13364,7 @@
         "x-mcp-tool": "run_agent_simulation",
         "x-plan": "agent_simulation_access",
         "x-write": true,
-        "description": "Queues a synthetic Agent Simulation run against a public HTTP or HTTPS URL. Spends monthly simulation credits (`fast`: 1, `standard`: 5, `frontier`: 20; credits expire monthly with no rollover). Requires Scale plan or above and a `read_write` scope API key.",
+        "description": "Queues a synthetic Agent Simulation run against a public HTTP or HTTPS URL. Spends monthly simulation credits (`fast`: 1, `standard`: 5, `frontier`: 20; credits expire monthly with no rollover). Requires Scale+ plan or above and a `read_write` scope API key.",
         "requestBody": {
           "required": true,
           "content": {
@@ -13408,7 +13408,7 @@
         "operationId": "getAgentSimulation",
         "x-mcp-tool": "get_agent_simulation",
         "x-plan": "agent_simulation_access",
-        "description": "Returns a single Agent Simulation run and its ordered step-by-step trace. Requires Scale plan or above.",
+        "description": "Returns a single Agent Simulation run and its ordered step-by-step trace. Requires Scale+ plan or above.",
         "parameters": [
           {
             "name": "id",
@@ -13955,7 +13955,7 @@
         "operationId": "revokeTeamInvitation",
         "x-mcp-tool": "revoke_team_invitation",
         "x-write": true,
-        "description": "Revokes a pending invitation: its link stops working immediately. Account owner or co-owner only, and a co-owner cannot revoke an invitation that makes someone a co-owner. Members who already joined are removed with DELETE /team_members/{id}; an id that is not a pending invitation of the account answers ERR_NOT_FOUND. Requires a `read_write` scope API key.",
+        "description": "Revokes a pending invitation: its link stops working immediately. Account owner or co-owner only, and a co-owner cannot revoke an invitation that makes someone a co-owner or that includes projects the co-owner cannot open. Members who already joined are removed with DELETE /team_members/{id}; an id that is not a pending invitation of the account answers ERR_NOT_FOUND. Requires a `read_write` scope API key.",
         "parameters": [
           {
             "name": "id",
@@ -14011,7 +14011,7 @@
         "operationId": "removeTeamMember",
         "x-mcp-tool": "remove_team_member",
         "x-write": true,
-        "description": "Removes a member from the team, as the settings page does: their sessions and API keys stop working at once and their user account is deleted in the background shortly after. Account owner or co-owner only; a co-owner cannot remove the owner, another co-owner or themselves. The owner cannot be removed. Pending invitations are revoked with DELETE /team_invitations/{id}; an id that is not a member of the account answers ERR_NOT_FOUND. Requires a `read_write` scope API key.",
+        "description": "Removes a member from the team, as the settings page does: their sessions and API keys stop working at once and their user account is deleted in the background shortly after. Account owner or co-owner only; a co-owner cannot remove the owner, another co-owner, themselves or a member with projects the co-owner cannot open. The owner cannot be removed. Pending invitations are revoked with DELETE /team_invitations/{id}; an id that is not a member of the account answers ERR_NOT_FOUND. Requires a `read_write` scope API key.",
         "parameters": [
           {
             "name": "id",
@@ -14676,7 +14676,7 @@
         "operationId": "getOnDemandCredits",
         "x-mcp-tool": "get_on_demand_credits",
         "x-plan": "on_demand_access",
-        "description": "Returns the account's On-Demand API credit balance (enabled status, allowance, used, reserved, remaining, overage and soft-cap flag) together with the full catalog of supported AI models and their credit multipliers (1x core, 2x commerce, 4x premium). Credits come from two sources, and the totals add both. Credit-pack credits belong to the current billing period of the pack subscription (`pack_period_start` to `pack_period_end`, one month at a time for a yearly pack). A pack bought partway through a period gets the share of the period left. Credits agreed with sales (`monthly_allowance`) renew every calendar month (`month`, `resets_at`). New batches use pack credits first. Requires the Scale plan or above and an account-wide API key; not available on white-label portals.",
+        "description": "Returns the account's On-Demand API credit balance (enabled status, allowance, used, reserved, remaining, overage and soft-cap flag) together with the full catalog of supported AI models and their credit multipliers (1x core, 2x commerce, 4x premium). Credits come from two sources, and the totals add both. Credit-pack credits belong to the current billing period of the pack subscription (`pack_period_start` to `pack_period_end`, one month at a time for a yearly pack). A pack bought partway through a period gets the share of the period left. Credits agreed with sales (`monthly_allowance`) renew every calendar month (`month`, `resets_at`). New batches use pack credits first. Requires the Scale plan or above with the On-Demand API switched on for the account by our team, and an account-wide API key; an account with past batches keeps read access. Not available on white-label portals.",
         "responses": {
           "200": {
             "description": "OK",
@@ -14851,7 +14851,7 @@
         "operationId": "listOnDemandBatches",
         "x-mcp-tool": "list_on_demand_batches",
         "x-plan": "on_demand_access",
-        "description": "Lists the account's On-Demand API batches newest first, with status, progress counts, reserved/charged/refunded credits, and timestamps. Supports `output=flat` and `output=csv`. Requires the Scale plan or above and an account-wide API key; not available on white-label portals.",
+        "description": "Lists the account's On-Demand API batches newest first, with status, progress counts, reserved/charged/refunded credits, and timestamps. Supports `output=flat` and `output=csv`. Requires the Scale plan or above with the On-Demand API switched on for the account by our team, and an account-wide API key; an account with past batches keeps read access. Not available on white-label portals.",
         "parameters": [
           {
             "name": "status",
@@ -14959,7 +14959,7 @@
         "x-mcp-tool": "create_on_demand_batch",
         "x-plan": "on_demand_access",
         "x-write": true,
-        "description": "Submits a batch of 1 to 1,000 prompt executions (`prompts × models × runs`) across any supported AI models without creating tracked project prompts. Atomically reserves monthly On-Demand credits, dispatches items asynchronously, refunds failed or unanswered items automatically, and notifies an optional `webhook_url` and any project `on_demand_batch.completed` webhook subscriptions upon completion. The `webhook_url` callback is a POST with the `{event, occurred_at, project_id, batch_id, data}` body and the `X-LLMPulse-Event`, `X-LLMPulse-Delivery` and `X-LLMPulse-Signature` headers; verify the signature with the `webhook_secret` returned by this call. A callback that does not answer 2xx is retried up to 5 times. Supply an `Idempotency-Key` header (or `idempotency_key` body field) to safely deduplicate retries; a replay returns `200 OK` with `replayed=true`. Requires a `read_write` account-wide API key, Scale plan or above, and an active On-Demand credit allowance.",
+        "description": "Submits a batch of 1 to 1,000 prompt executions (`prompts × models × runs`) across any supported AI models without creating tracked project prompts. Atomically reserves monthly On-Demand credits, dispatches items asynchronously, refunds failed or unanswered items automatically, and notifies an optional `webhook_url` and any project `on_demand_batch.completed` webhook subscriptions upon completion. The `webhook_url` callback is a POST with the `{event, occurred_at, project_id, batch_id, data}` body and the `X-LLMPulse-Event`, `X-LLMPulse-Delivery` and `X-LLMPulse-Signature` headers; verify the signature with the `webhook_secret` returned by this call. A callback that does not answer 2xx is tried again, up to 5 attempts in total over about 7 minutes. Supply an `Idempotency-Key` header (or `idempotency_key` body field) to safely deduplicate retries; a replay returns `200 OK` with `replayed=true`. Requires a `read_write` account-wide API key, the Scale plan or above with the On-Demand API switched on for the account by our team, and On-Demand credits. Besides a read-only key, a 403 answers an account without the On-Demand API (`ERR_PLAN_REQUIRED`), a project-scoped key (`ERR_KEY_PROJECT_SCOPED`), a team member without the On-Demand API permission (`ERR_INSUFFICIENT_PERMISSION`) and a white-label portal host (`ERR_INTEGRATION_UNAVAILABLE`). Past 60 write requests a minute per key, the call answers 429 (`ERR_RATE_LIMITED`) with `Retry-After`.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -15031,7 +15031,7 @@
                   },
                   "language_code": {
                     "type": "string",
-                    "description": "ISO language code (default en)."
+                    "description": "ISO language code such as `en` (default), `es` or `pt-br`. Only Google AI Mode, Google AI Overviews, Gemini, Claude, DeepSeek and Mistral use it, and Grok when the batch has a location; the other models answer in the language of the prompt."
                   },
                   "project_id": {
                     "type": "integer",
@@ -15043,7 +15043,7 @@
                   },
                   "location": {
                     "type": "object",
-                    "description": "Optional inline geographic location (city, district, region, country_code, latitude, longitude, radius_m, kind, timezone, label). Only models that answer from a location accept one (ChatGPT, Google AI Mode, Google AI Overviews, Gemini, Grok and Claude); any other model in the batch is refused with `ERR_INVALID_PARAM` (reason `location_unsupported_model`).",
+                    "description": "Optional inline geographic location (city, district, region, country_code, latitude, longitude, radius_m, kind, timezone, label). `latitude` and `longitude` are required when the batch includes ChatGPT, Google AI Mode, Google AI Overviews or Gemini; for Grok and Claude a `city` is enough. It does not set the country of the batch, so send the top-level `country_code` too. Only models that answer from a location accept one (ChatGPT, Google AI Mode, Google AI Overviews, Gemini, Grok and Claude); any other model in the batch is refused with `ERR_INVALID_PARAM` (reason `location_unsupported_model`).",
                     "properties": {
                       "city": {
                         "type": "string",
@@ -15058,7 +15058,8 @@
                         "maxLength": 120
                       },
                       "country_code": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Country of the place. It does not replace the top-level `country_code`, which defaults to US."
                       },
                       "latitude": {
                         "type": "number"
@@ -15095,7 +15096,7 @@
                       "domains": {
                         "type": "array",
                         "maxItems": 10,
-                        "description": "Domains whose citations count as the brand's. Each covers its whole registrable domain, subdomains included (`blog.acme.com` counts citations of `acme.com` and `shop.acme.com` too), as a tracked project does by default.",
+                        "description": "Domains whose citations count as the brand's. Each covers its whole registrable domain, subdomains included (`blog.acme.com` counts citations of `acme.com` and `shop.acme.com` too), as a tracked project does by default. Only the first 10 are used; any others are dropped without an error.",
                         "items": {
                           "type": "string",
                           "maxLength": 253
@@ -15104,6 +15105,7 @@
                       "aliases": {
                         "type": "array",
                         "maxItems": 10,
+                        "description": "Other names of the brand. Only the first 10 are used; any others are dropped without an error.",
                         "items": {
                           "type": "string",
                           "maxLength": 100
@@ -15124,7 +15126,7 @@
                         "domains": {
                           "type": "array",
                           "maxItems": 10,
-                          "description": "Domains whose citations count as this competitor's, matched like the brand's `domains`.",
+                          "description": "Domains whose citations count as this competitor's, matched like the brand's `domains`. Only the first 10 are used.",
                           "items": {
                             "type": "string",
                             "maxLength": 253
@@ -15133,6 +15135,7 @@
                         "aliases": {
                           "type": "array",
                           "maxItems": 10,
+                          "description": "Other names of the competitor. Only the first 10 are used; any others are dropped without an error.",
                           "items": {
                             "type": "string",
                             "maxLength": 100
@@ -15205,7 +15208,7 @@
         "operationId": "getOnDemandBatch",
         "x-mcp-tool": "get_on_demand_batch",
         "x-plan": "on_demand_access",
-        "description": "Returns the current status, item progress counts, credit accounting (reserved, charged, refunded), metadata, and timestamps of one On-Demand batch. Requires the Scale plan or above and an account-wide API key; not available on white-label portals.",
+        "description": "Returns the current status, item progress counts, credit accounting (reserved, charged, refunded), metadata, and timestamps of one On-Demand batch. Requires the Scale plan or above with the On-Demand API switched on for the account by our team, and an account-wide API key; an account with past batches keeps read access. Not available on white-label portals.",
         "parameters": [
           {
             "name": "id",
@@ -15264,7 +15267,7 @@
         "operationId": "getOnDemandBatchResults",
         "x-mcp-tool": "get_on_demand_batch_results",
         "x-plan": "on_demand_access",
-        "description": "Returns paginated item-level results for one On-Demand batch, including raw AI answers, cited URLs, query fan-outs, shopping products, local businesses, ads, optional brand/competitor mention analysis, and per-item credit settlement state. Supports `output=flat` and `output=csv`. Requires the Scale plan or above and an account-wide API key; not available on white-label portals.",
+        "description": "Returns paginated item-level results for one On-Demand batch, including raw AI answers, cited URLs, query fan-outs, shopping products, local businesses, ads, optional brand/competitor mention analysis, and per-item credit settlement state. Supports `output=flat` and `output=csv`. Requires the Scale plan or above with the On-Demand API switched on for the account by our team, and an account-wide API key; an account with past batches keeps read access. Not available on white-label portals.",
         "parameters": [
           {
             "name": "id",
@@ -17770,7 +17773,7 @@
         "x-mcp-tool": "create_webhook_subscription",
         "x-plan": "scale",
         "x-write": true,
-        "description": "Subscribes a public HTTPS URL to a project event. LLM Pulse POSTs a JSON envelope (`event`, `occurred_at`, `project_id`, `subscription_id`, `data`) to the URL every time the event occurs, signed via the `X-LLMPulse-Signature` header (HMAC-SHA256 of the raw body computed with the subscription secret). Failed deliveries receive up to 5 attempts in total, including the first, with backoff; subscriptions auto-disable after 20 consecutive failed deliveries. While the account is below the Scale plan its subscriptions are kept but deliver nothing: no failed delivery is counted, none is disabled, and deliveries resume once the account is back on Scale or above, without resending the events from that period. Each delivery also checks that the API key that created the subscription still covers its project: an API key limited to some projects that loses the project stops the subscription for good. Idempotent for the same project + event + URL: re-posting returns the existing subscription, unless the API key that created it was revoked or expired, the OAuth connection that created it was revoked, or that API key no longer covers the project; then it is replaced by a new subscription with a new secret. The response carries `secret` when it creates the subscription, and on a re-post only for the API key or OAuth connection that created it: any other credential gets the subscription without `secret`. An `on_demand_batch.completed` subscription also needs access to the On-Demand API: the account's On-Demand add-on (ERR_PLAN_REQUIRED), for a team member its On-Demand API permission (ERR_INSUFFICIENT_PERMISSION), and an account-wide API key (ERR_KEY_PROJECT_SCOPED), each a 403; an existing one delivers nothing while that access is missing. Requires a `read_write` scope API key and the Scale plan or above.",
+        "description": "Subscribes a public HTTPS URL to a project event. LLM Pulse POSTs a JSON envelope (`event`, `occurred_at`, `project_id`, `subscription_id`, `data`) to the URL every time the event occurs, signed via the `X-LLMPulse-Signature` header (HMAC-SHA256 of the raw body computed with the subscription secret). Failed deliveries receive up to 5 attempts in total, including the first, with backoff; subscriptions auto-disable after 20 consecutive failed deliveries. While the account is below the Scale plan its subscriptions are kept but deliver nothing: no failed delivery is counted, none is disabled, and deliveries resume once the account is back on Scale or above, without resending the events from that period. Each delivery also checks that the API key that created the subscription still covers its project: an API key limited to some projects that loses the project stops the subscription for good. Idempotent for the same project + event + URL: re-posting returns the existing subscription, unless the API key that created it was revoked or expired, the OAuth connection that created it was revoked, or that API key no longer covers the project; then it is replaced by a new subscription with a new secret. The response carries `secret` when it creates the subscription, and on a re-post only for the API key or OAuth connection that created it: any other credential gets the subscription without `secret`. A team member also needs read access to the event's data (ERR_INSUFFICIENT_PERMISSION otherwise). An `on_demand_batch.completed` subscription also needs access to the On-Demand API: the account's On-Demand add-on (ERR_PLAN_REQUIRED), for a team member its On-Demand API permission (ERR_INSUFFICIENT_PERMISSION), and an account-wide API key (ERR_KEY_PROJECT_SCOPED), each a 403; an existing one delivers nothing while that access is missing. Requires a `read_write` scope API key and the Scale plan or above.",
         "responses": {
           "201": {
             "description": "Created, or the existing subscription on a re-post. The signing secret is only returned by this endpoint, and on a re-post only to the credential that created the subscription.",
@@ -18994,7 +18997,7 @@
             "mistral"
           ]
         },
-        "description": "Filter by one AI model. It must be a model enabled for the API key's user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message."
+        "description": "Filter by one AI model. It must be a model enabled for the API key's user and switched on in the project: any other value returns 422 ERR_INVALID_PARAM with the valid values in the message."
       },
       "MetricsModel": {
         "name": "model",
@@ -19025,7 +19028,7 @@
             "mistral"
           ]
         },
-        "description": "Filter by one AI model. It must be a model enabled for the API key's user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message. The legacy values google-ai-mode and google-ai-overview are also accepted, as ai_mode and ai_overview."
+        "description": "Filter by one AI model. It must be a model enabled for the API key's user and switched on in the project: any other value returns 422 ERR_INVALID_PARAM with the valid values in the message. The legacy values google-ai-mode and google-ai-overview are also accepted, as ai_mode and ai_overview."
       },
       "CitationModel": {
         "name": "model",
@@ -19056,7 +19059,7 @@
             "mistral"
           ]
         },
-        "description": "Filter by one AI model. Only chatgpt, ai_overview, ai_mode, perplexity, gemini, naver_ai, baidu_ai, naver_ai_tab, qwen, doubao, bing_ai_mode, bing_ai_overview and baidu_wenxin are accepted: any other value, including another model enabled for the API key's user, returns 422 ERR_INVALID_PARAM (invalid model). One of those thirteen that the user has not enabled also returns 422 ERR_INVALID_PARAM, with the valid values in the message."
+        "description": "Filter by one AI model. Only chatgpt, ai_overview, ai_mode, perplexity, gemini, naver_ai, baidu_ai, naver_ai_tab, qwen, doubao, bing_ai_mode, bing_ai_overview and baidu_wenxin are accepted: any other value, including another model enabled for the API key's user, returns 422 ERR_INVALID_PARAM (invalid model). One of those thirteen that the user has not enabled, or that is switched off in the project, also returns 422 ERR_INVALID_PARAM, with the valid values in the message."
       },
       "CollectionId": {
         "name": "collection_id",
@@ -21298,7 +21301,7 @@
           "model": {
             "type": "string",
             "nullable": true,
-            "description": "The model filter, or null when absent or not enabled for the account"
+            "description": "The model filter, or null when absent or not enabled for the project"
           },
           "collection_id": {
             "type": "string",
@@ -29834,7 +29837,7 @@
           "paused_reason": {
             "type": "string",
             "nullable": true,
-            "description": "Null unless status is paused. user (paused by hand), unreachable (three runs in a row could not reach the site) or quota (the account has more active recurring audits than its plan allows; resume it once there is room)"
+            "description": "Null unless status is paused. user (paused by hand), unreachable (three runs in a row could not reach the site) or quota (the account had more active recurring audits than its plan allowed). New audits are one-off, so unreachable and quota appear only on past recurring audits"
           },
           "schedule": {
             "$ref": "#/components/schemas/GeoAuditSchedule"
@@ -29930,18 +29933,14 @@
           },
           "target": {
             "type": "string",
-            "description": "The domain (site-wide types) or page URL to audit"
+            "description": "The page URL to audit"
           },
           "audit_types": {
             "type": "array",
-            "description": "One or more audit types; each becomes its own audit and starts its first run",
+            "description": "One or more creatable audit types (content_readiness, discoverability); each becomes its own audit and starts its first run. Site-wide readiness, robots.txt, crawlability and schema are retired from GEO Audits and live under /agent_readiness",
             "items": {
               "type": "string",
               "enum": [
-                "agent_readiness",
-                "robots_txt",
-                "crawlability",
-                "schema",
                 "content_readiness",
                 "discoverability"
               ]
@@ -29954,7 +29953,7 @@
               "weekly",
               "monthly"
             ],
-            "description": "once (default), weekly or monthly. Weekly and monthly need a type whose checks are tracked and count against the plan limit of recurring audits"
+            "description": "once (default). Creatable audit types run once only; weekly and monthly cadences are rejected with 422 ERR_INVALID_PARAM"
           }
         }
       },
@@ -33359,7 +33358,7 @@
           },
           "tracked": {
             "type": "boolean",
-            "description": "Whether scheduled runs include this prompt. False when its project is paused or beyond the plan's project limit, when the prompt is beyond the plan's prompt limit (the oldest prompts up to the limit run), or when none of the account's enabled AI models support its saved location"
+            "description": "Whether scheduled runs include this prompt. False when its project is paused or beyond the plan's project limit, when the prompt is beyond the plan's prompt limit (the oldest prompts up to the limit run), or when none of the project's enabled AI models support its saved location"
           },
           "untracked_reason": {
             "type": "string",
@@ -35358,12 +35357,12 @@
                 "responses": {
                   "type": "integer",
                   "nullable": true,
-                  "description": "AI answers the matching prompt got in the window over the account's enabled models; null when no prompt matches"
+                  "description": "AI answers the matching prompt got in the window over the project's enabled models; null when no prompt matches"
                 },
                 "brand_visibility": {
                   "type": "number",
                   "nullable": true,
-                  "description": "Brand Visibility of the matching prompt in the window, percent (0-100) of its AI answers that mention the brand, over the account's enabled models; null when no prompt matches or it has no answer"
+                  "description": "Brand Visibility of the matching prompt in the window, percent (0-100) of its AI answers that mention the brand, over the project's enabled models; null when no prompt matches or it has no answer"
                 },
                 "match_type": {
                   "type": "string",

@@ -107,7 +107,7 @@ fn reports_the_rust_cli_version() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8(output.stdout).unwrap().trim(),
-        "llmpulse 2.14.0"
+        "llmpulse 2.14.1"
     );
 }
 
@@ -853,11 +853,11 @@ fn creates_geo_audits_with_a_json_body() {
             "geo-audits",
             "create",
             "--target",
-            "example.com",
+            "https://example.com/pricing",
             "--audit-types",
-            "robots_txt,schema",
+            "content_readiness,discoverability",
             "--cadence",
-            "weekly",
+            "once",
             "--project-id",
             "42",
         ],
@@ -875,9 +875,9 @@ fn creates_geo_audits_with_a_json_body() {
         body,
         serde_json::json!({
             "project_id": 42,
-            "target": "example.com",
-            "audit_types": ["robots_txt", "schema"],
-            "cadence": "weekly",
+            "target": "https://example.com/pricing",
+            "audit_types": ["content_readiness", "discoverability"],
+            "cadence": "once",
         })
     );
     handle.join().unwrap();
