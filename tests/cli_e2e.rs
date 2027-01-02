@@ -107,7 +107,7 @@ fn reports_the_rust_cli_version() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8(output.stdout).unwrap().trim(),
-        "llmpulse 2.14.1"
+        "llmpulse 2.15.0"
     );
 }
 

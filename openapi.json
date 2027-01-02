@@ -3,7 +3,7 @@
   "info": {
     "title": "LLM Pulse API",
     "description": "REST API for the LLM Pulse AI visibility platform. Track brand mentions, citations, sentiment, and Share of Voice across AI-generated answers (ChatGPT, Perplexity, Gemini, Google AI Overviews, Google AI Mode, and optional add-on models). Includes the MCP (Model Context Protocol) endpoint for AI clients. MCP is available on every plan and during eligible trials via OAuth 2.1, with Bearer-token API keys also accepted for headless integrations on the Scale plan or above. Full machine-readable reference at https://llmpulse.ai/api-docs/llms-full.txt. An API key can be limited to one or several projects when it is created, and the set never changes. Such a key sees only those projects: any other project id, domain or name answers ERR_PROJECT_NOT_FOUND exactly like a project that does not exist, listings return only those projects' rows, and operations on the whole account (creating or deleting a project, the project draft wizard) answer ERR_KEY_PROJECT_SCOPED. Operations carry vendor extensions: x-plan is the plan or entitlement the endpoint requires beyond an API key (growth, scale, reputation_access, fact_check_plan, on_demand_access, site_crawler_access, agent_readiness_access or agent_simulation_access), x-write marks endpoints that need a read and write key, x-mcp-tool names the MCP tool that returns the same data, x-mcp-plan gives that tool's plan where it differs, and x-rest-only explains an endpoint with no MCP tool. Parameters are read strictly, on REST and MCP alike: a value outside a documented enum, a boolean other than true, false, 1 or 0, an id or count that is not a plain positive number (12abc, 1.0 or 0), an id of a record the project does not have, or a from later than to answers 422 ERR_INVALID_PARAM naming the parameter, never an ignored filter. A listed value, in a query or a request body, matches in any letter case and is read in its documented spelling (granularity=Week reads as week, aggregation_type=BYPAGE as byPage, event_type=Mention.Created as mention.created). page and per_page keep their own rule: a value that is not a number reads as absent and an out-of-range one is clamped.",
-    "version": "1.134.1",
+    "version": "1.135.0",
     "contact": {
       "name": "LLM Pulse Support",
       "url": "https://llmpulse.ai",
@@ -1559,6 +1559,12 @@
               "default": false
             },
             "description": "When true, exclude background source references (position 0) and count visible inline citations (position >= 1) only."
+          },
+          {
+            "$ref": "#/components/parameters/SiteKind"
+          },
+          {
+            "$ref": "#/components/parameters/OwnerType"
           },
           {
             "$ref": "#/components/parameters/Page"
@@ -4605,6 +4611,18 @@
             "description": "When true, exclude background source references (position 0) and return visible inline citations (position >= 1) only."
           },
           {
+            "$ref": "#/components/parameters/SiteKind"
+          },
+          {
+            "$ref": "#/components/parameters/OwnerType"
+          },
+          {
+            "$ref": "#/components/parameters/PageKind"
+          },
+          {
+            "$ref": "#/components/parameters/Authorship"
+          },
+          {
             "$ref": "#/components/parameters/MentionFilter"
           },
           {
@@ -4776,6 +4794,18 @@
               "default": false
             },
             "description": "When true, exclude background source references (position 0) and keep visible inline citations (position >= 1) only."
+          },
+          {
+            "$ref": "#/components/parameters/SiteKind"
+          },
+          {
+            "$ref": "#/components/parameters/OwnerType"
+          },
+          {
+            "$ref": "#/components/parameters/PageKind"
+          },
+          {
+            "$ref": "#/components/parameters/Authorship"
           },
           {
             "name": "sentiment",
@@ -19180,6 +19210,38 @@
           "pattern": "^[a-f0-9]{64}$"
         },
         "description": "64-character hex SHA-256 of the cited URL"
+      },
+      "SiteKind": {
+        "name": "site_kind",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "Filter by domain site classification (one value or comma-separated list): editorial_publication, community_social, reference_database, organization_site, marketplace_directory, documentation, review_platform, search_portal, mixed, other, unknown (unknown also includes unclassified domains). Any other value returns 422 ERR_INVALID_PARAM."
+      },
+      "OwnerType": {
+        "name": "owner_type",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "Filter by domain owner type (one value or comma-separated list): company, government, academic_research, nonprofit_association, individual_community, unknown (unknown also includes unclassified domains). Any other value returns 422 ERR_INVALID_PARAM."
+      },
+      "PageKind": {
+        "name": "page_kind",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "Filter by cited page type (one value or comma-separated list): article_news, blog_opinion_guide, listicle, comparison, discussion_qa_social_post, review, reference_entry, documentation_help, product_service_landing, press_release_newsroom, research_report, listing_ecommerce, video_audio, profile_home, other, unknown (unknown also includes unclassified pages). Any other value returns 422 ERR_INVALID_PARAM."
+      },
+      "Authorship": {
+        "name": "authorship",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "Filter by cited page authorship (one value or comma-separated list): staff, organization, user_generated, mixed, unknown (unknown also includes unclassified pages). Any other value returns 422 ERR_INVALID_PARAM."
       }
     },
     "responses": {
@@ -21073,6 +21135,16 @@
                 "domain": {
                   "type": "string"
                 },
+                "site_kind": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Domain site kind; null until classified"
+                },
+                "owner_type": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Domain owner type; null until classified"
+                },
                 "total_responses": {
                   "type": "integer"
                 },
@@ -21372,6 +21444,14 @@
           "inline_only": {
             "type": "boolean",
             "description": "Only present when inline_only=true was given"
+          },
+          "site_kind": {
+            "type": "string",
+            "description": "Only present when a site_kind filter was given"
+          },
+          "owner_type": {
+            "type": "string",
+            "description": "Only present when an owner_type filter was given"
           }
         }
       },
@@ -22555,7 +22635,7 @@
       },
       "AiOverviewResultsResponse": {
         "type": "object",
-        "description": "How often Google AI Overviews returned a result for the project's prompts. A result rate is a percentage (0-100) of the AI Overview runs, 0 when there is none.",
+        "description": "How often Google AI Overviews returned a result for the project's prompts. A result rate is a percentage (0-100) of the completed AI Overview runs, 0 when there is none; failed, discarded and unfinished runs are left out.",
         "required": [
           "project_id",
           "from",
@@ -22624,7 +22704,7 @@
           },
           "by_prompt": {
             "type": "object",
-            "description": "One row per prompt with an AI Overview run in the window, highest result rate first, then more runs and the prompt id",
+            "description": "One row per prompt with a completed AI Overview run in the window, highest result rate first, then more runs and the prompt id",
             "required": [
               "page",
               "per_page",
@@ -22640,7 +22720,7 @@
               },
               "total": {
                 "type": "integer",
-                "description": "Prompts with an AI Overview run in the window"
+                "description": "Prompts with a completed AI Overview run in the window"
               },
               "data": {
                 "type": "array",
@@ -22690,7 +22770,7 @@
         "properties": {
           "total_responses": {
             "type": "integer",
-            "description": "AI Overview runs in the window"
+            "description": "Completed AI Overview runs in the window, whether or not Google showed an AI Overview"
           },
           "responses_with_results": {
             "type": "integer",
@@ -22855,6 +22935,26 @@
             "type": "string",
             "description": "owned (the project's domains), competitor or third_party"
           },
+          "site_kind": {
+            "type": "string",
+            "nullable": true,
+            "description": "Domain site kind; null until classified"
+          },
+          "owner_type": {
+            "type": "string",
+            "nullable": true,
+            "description": "Domain owner type; null until classified"
+          },
+          "page_kind": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cited page kind; null until classified"
+          },
+          "authorship": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cited page authorship; null until classified"
+          },
           "is_google_play_link": {
             "type": "boolean"
           },
@@ -22948,6 +23048,18 @@
           },
           "inline_only": {
             "type": "boolean"
+          },
+          "site_kind": {
+            "type": "string"
+          },
+          "owner_type": {
+            "type": "string"
+          },
+          "page_kind": {
+            "type": "string"
+          },
+          "authorship": {
+            "type": "string"
           },
           "sentiment": {
             "type": "string"
@@ -23290,6 +23402,16 @@
             "type": "string",
             "description": "The URL as cited, the domain or the host"
           },
+          "site_kind": {
+            "type": "string",
+            "nullable": true,
+            "description": "Domain site kind; null until classified"
+          },
+          "owner_type": {
+            "type": "string",
+            "nullable": true,
+            "description": "Domain owner type; null until classified"
+          },
           "total_responses": {
             "type": "integer",
             "description": "Answers citing it"
@@ -23340,6 +23462,16 @@
             "type": "string",
             "nullable": true,
             "description": "url view only"
+          },
+          "page_kind": {
+            "type": "string",
+            "nullable": true,
+            "description": "url view only. Cited page kind; null until classified"
+          },
+          "authorship": {
+            "type": "string",
+            "nullable": true,
+            "description": "url view only. Cited page authorship; null until classified"
           },
           "page_cache": {
             "$ref": "#/components/schemas/CitationPageCache"
@@ -23547,6 +23679,26 @@
           "host": {
             "type": "string",
             "nullable": true
+          },
+          "page_kind": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cited page kind; null until classified"
+          },
+          "authorship": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cited page authorship; null until classified"
+          },
+          "site_kind": {
+            "type": "string",
+            "nullable": true,
+            "description": "Domain site kind; null until classified"
+          },
+          "owner_type": {
+            "type": "string",
+            "nullable": true,
+            "description": "Domain owner type; null until classified"
           },
           "stats": {
             "type": "object",

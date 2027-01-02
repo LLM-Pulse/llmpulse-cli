@@ -1,6 +1,6 @@
 [package]
 name = "llmpulse-cli"
-version = "2.14.1"
+version = "2.15.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Official command-line client for LLM Pulse"

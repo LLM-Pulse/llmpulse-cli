@@ -371,6 +371,18 @@ pub struct DimensionListArgs {
     /// Exclude position-0 background source references and return visible inline citations only (sources list).
     #[arg(long)]
     pub inline_only: bool,
+    /// Domain site classification, single or CSV (sources list).
+    #[arg(long)]
+    pub site_kind: Option<String>,
+    /// Domain owner type, single or CSV (sources list).
+    #[arg(long)]
+    pub owner_type: Option<String>,
+    /// Cited page type, single or CSV (sources list).
+    #[arg(long)]
+    pub page_kind: Option<String>,
+    /// Cited page authorship, single or CSV (sources list).
+    #[arg(long)]
+    pub authorship: Option<String>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -542,6 +554,12 @@ pub struct TopSourcesArgs {
     /// Exclude position-0 background source references and count visible inline citations only.
     #[arg(long)]
     pub inline_only: bool,
+    /// Domain site classification, single or CSV.
+    #[arg(long)]
+    pub site_kind: Option<String>,
+    /// Domain owner type, single or CSV.
+    #[arg(long)]
+    pub owner_type: Option<String>,
 }
 
 #[derive(Clone, Debug, Args)]
@@ -943,6 +961,18 @@ pub struct CitationListArgs {
     /// Exclude position-0 background source references and keep visible inline citations only.
     #[arg(long)]
     pub inline_only: bool,
+    /// Domain site classification, single or CSV.
+    #[arg(long)]
+    pub site_kind: Option<String>,
+    /// Domain owner type, single or CSV.
+    #[arg(long)]
+    pub owner_type: Option<String>,
+    /// Cited page type, single or CSV.
+    #[arg(long)]
+    pub page_kind: Option<String>,
+    /// Cited page authorship, single or CSV.
+    #[arg(long)]
+    pub authorship: Option<String>,
 }
 
 #[derive(Debug, Subcommand)]
